@@ -42,9 +42,26 @@ SITES = {
     "newsfirst_ta": ("ta", "https://tamil.newsfirst.lk", ["/feed", "/rss"]),
 }
 GNEWS = {
-    "gnews_en": "https://news.google.com/rss/search?q=Sri+Lanka+CSE+shares&hl=en-LK&gl=LK&ceid=LK:en",
-    "gnews_si": "https://news.google.com/rss/search?q=%E0%B6%9A%E0%B7%9C%E0%B7%85%E0%B6%B9&hl=si&gl=LK&ceid=LK:si",
-    "gnews_ta": "https://news.google.com/rss/search?q=%E0%AE%95%E0%AF%8A%E0%AE%B4%E0%AF%81%E0%AE%AE%E0%AF%8D%E0%AE%AA%E0%AF%81&hl=ta&gl=LK&ceid=LK:ta",
+    "g_economynext.com": "https://news.google.com/rss/search?q=site:economynext.com+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_ft.lk": "https://news.google.com/rss/search?q=site:ft.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_dailymirror.lk": "https://news.google.com/rss/search?q=site:dailymirror.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_sundaytimes.lk": "https://news.google.com/rss/search?q=site:sundaytimes.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_adaderana.lk": "https://news.google.com/rss/search?q=site:adaderana.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_themorning.lk": "https://news.google.com/rss/search?q=site:themorning.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_newsfirst.lk": "https://news.google.com/rss/search?q=site:newsfirst.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_echelon.lk": "https://news.google.com/rss/search?q=site:echelon.lk+when:2d&hl=en&gl=LK&ceid=LK:en",
+    "g_lankadeepa.lk": "https://news.google.com/rss/search?q=site:lankadeepa.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_sinhala.adaderana.lk": "https://news.google.com/rss/search?q=site:sinhala.adaderana.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_dinamina.lk": "https://news.google.com/rss/search?q=site:dinamina.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_mawbima.lk": "https://news.google.com/rss/search?q=site:mawbima.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_hirunews.lk": "https://news.google.com/rss/search?q=site:hirunews.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_divaina.lk": "https://news.google.com/rss/search?q=site:divaina.lk+when:2d&hl=si&gl=LK&ceid=LK:si",
+    "g_virakesari.lk": "https://news.google.com/rss/search?q=site:virakesari.lk+when:2d&hl=ta&gl=LK&ceid=LK:ta",
+    "g_tamilmirror.lk": "https://news.google.com/rss/search?q=site:tamilmirror.lk+when:2d&hl=ta&gl=LK&ceid=LK:ta",
+    "g_thinakaran.lk": "https://news.google.com/rss/search?q=site:thinakaran.lk+when:2d&hl=ta&gl=LK&ceid=LK:ta",
+    "g_tamil.adaderana.lk": "https://news.google.com/rss/search?q=site:tamil.adaderana.lk+when:2d&hl=ta&gl=LK&ceid=LK:ta",
+    "g_q_jkh": "https://news.google.com/rss/search?q=%22John+Keells%22+when:7d&hl=en-LK&gl=LK&ceid=LK:en",
+    "g_q_cse_si": "https://news.google.com/rss/search?q=%E0%B6%9A%E0%B7%9C%E0%B6%A7%E0%B7%83%E0%B7%8A+%E0%B7%80%E0%B7%99%E0%B7%85%E0%B6%B3%E0%B6%B4%E0%B7%9C%E0%B6%BD+when:7d&hl=si&gl=LK&ceid=LK:si",
 }
 
 
@@ -77,7 +94,7 @@ def parse_feed(raw):
 
 def main():
     res = {}
-    for key, (lang, base, paths) in SITES.items():
+    for key, (lang, base, paths) in {k: SITES[k] for k in ("dailyft", "dailymirror", "lankadeepa", "tamilmirror")}.items():
         r = {"lang": lang, "base": base, "tries": []}
         # discover <link rel=alternate type=rss> from the homepage
         try:
@@ -95,7 +112,8 @@ def main():
             try:
                 st, ct, final, body = get(url)
                 f = parse_feed(body)
-                r["tries"].append({"url": url, "status": st, "ct": ct[:40], "final": final, "feed": f})
+                links = re.findall(r'href=["\']([^"\']*(?:rss|feed|xml)[^"\']*)["\']', body.decode("utf-8", "ignore"), re.I)[:15] if not f else []
+                r["tries"].append({"url": url, "status": st, "ct": ct[:40], "final": final, "feed": f, "links": links})
                 if f and f.get("items"):
                     break
             except Exception as e:
