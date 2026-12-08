@@ -5,6 +5,7 @@ It covers every listed stock (about 283) and gives short-, medium- and long-term
 
 - ⚡ **Unusual trading:** volume spikes, block trades and crossings (negotiated off-book deals)
 - 📢 **Announcements:** company notices linked to each stock, readable on the dashboard, with the official PDF
+- 📰 **News:** English and Sinhala business news matched to companies and sectors by keyword rules
 
 - Runs free on **GitHub Actions**: hourly during market hours, plus a final update at 15:20 Colombo time
 - Publishes to **GitHub Pages**, so you can open it on your phone or laptop
@@ -44,12 +45,6 @@ Add these under **Settings → Secrets and variables → Actions → New reposit
 | Email | `SMTP_HOST` (e.g. smtp.gmail.com), `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD` (for Gmail, use an *app password*), `ALERT_EMAIL_TO` |
 
 Alerts go out after the 15:20 run. The very first run only records a baseline, so you won't get a flood of messages.
-
-## Privacy
-
-`config.json` only holds stock symbols. Quantities and buy prices go into the dashboard's
-**My portfolio** tab, which saves them in your browser only, never on GitHub.
-On a different device or browser, you'll need to enter them again.
 
 ## Tuning
 

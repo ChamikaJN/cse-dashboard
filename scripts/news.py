@@ -1,4 +1,4 @@
-"""Collect business news (English, Sinhala, Tamil), link it to listed companies and tag it.
+"""Collect business news (English and Sinhala), link it to listed companies and tag it.
 
 data/news.json  {"items": [...]}  rolling 21-day cache (committed). Each item:
   id, src, outlet, lang, title, link, ts (ms), date, desc,
@@ -26,6 +26,7 @@ import news_rules as rules  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "data", "news.json")
 KEEP_DAYS = 21
+LANGUAGES = ("en", "si")   # Tamil sources removed at the user's request (the rules still support Tamil)
 MAX_AGE_ON_FETCH_DAYS = 4
 UA = "Mozilla/5.0 (compatible; cse-dashboard/1.0; +https://github.com/ChamikaJN/cse-dashboard)"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -67,11 +68,6 @@ def sources():
         ("divaina", "Divaina", "si", "https://www.divaina.lk/feed", 0.7),
         ("g_hiru", "Hiru News", "si", gnews("site:hirunews.lk when:2d", "si"), 0.7),
         ("g_share_si", None, "si", gnews("කොටස් වෙළඳපොළ when:3d", "si"), 0.8),
-        # Tamil
-        ("tm_business", "Tamil Mirror", "ta", "https://www.tamilmirror.lk/rss/business-analysis/145", 0.9),
-        ("g_tamilmirror", "Tamil Mirror", "ta", gnews("site:tamilmirror.lk when:2d", "ta"), 0.8),
-        ("g_thinakaran", "Thinakaran", "ta", gnews("site:thinakaran.lk when:2d", "ta"), 0.8),
-        ("g_share_ta", None, "ta", gnews("பங்குச் சந்தை கொழும்பு when:3d", "ta"), 0.8),
     ]
 
 
@@ -192,7 +188,7 @@ def main(stocks, profiles, daily=False):
             cache = json.load(f).get("items", [])
     except (FileNotFoundError, json.JSONDecodeError):
         cache = []
-    cache = [i for i in cache if tag(i, matchers)]   # re-apply current rules to stored news
+    cache = [i for i in cache if i["lang"] in LANGUAGES and tag(i, matchers)]   # re-apply current rules to stored news
     known = {i["link"] for i in cache}
     known_titles = {(i["lang"], i["title"].lower()) for i in cache}
 
