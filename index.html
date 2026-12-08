@@ -134,6 +134,10 @@ ul.clean{margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px}
 .btn{font:inherit;font-weight:600;background:var(--text-primary);color:var(--surface-1);border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
 .link{background:none;border:0;color:var(--crit-text);cursor:pointer;font:inherit;font-size:12px}
 footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6}
+.cnt{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--muted-bg);color:var(--text-secondary);font-size:11.5px;font-weight:700;margin-left:4px}
+.cnt:empty{display:none}
+.legend-help{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12.5px;color:var(--text-secondary);margin:4px 0 12px;padding:10px 12px;background:var(--surface-2);border-radius:10px}
+@media(max-width:800px){.legend-help{grid-template-columns:1fr}.tabs{overflow-x:auto}.tabs button{white-space:nowrap}}
 .annlist{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
 details.ann{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface-1)}
 details.ann[open]{background:var(--surface-2)}
@@ -174,6 +178,8 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
 
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="today" aria-selected="true">Today</button>
+    <button role="tab" data-tab="activity" aria-selected="false">⚡ Unusual trading <span class="cnt" id="cntAct"></span></button>
+    <button role="tab" data-tab="news" aria-selected="false">📢 Announcements <span class="cnt" id="cntAnn"></span></button>
     <button role="tab" data-tab="portfolio" aria-selected="false">My portfolio</button>
     <button role="tab" data-tab="help" aria-selected="false">How signals work</button>
   </nav>
@@ -195,27 +201,9 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
       </div>
     </div>
 
-    <div class="grid two">
-      <div class="card">
-        <h2>⚡ Unusual trading today</h2>
-        <p class="sub">Volume spikes (2.5× normal or more), block trades (1–2 trades carrying most of the volume) and crossings (negotiated deals off the order book).</p>
-        <div class="opp" id="actList"></div>
-      </div>
-      <div class="card">
-        <h2>📢 Latest announcements</h2>
-        <p class="sub">Company disclosures from the CSE. Tap one to read it, with a link to the official notice.</p>
-        <div class="seg" id="annSeg" style="margin-bottom:8px">
-          <button data-ann="all" aria-pressed="true">All companies</button>
-          <button data-ann="watch" aria-pressed="false">My watchlist</button>
-          <button data-ann="key" aria-pressed="false">Price-moving</button>
-        </div>
-        <div id="annList" class="annlist"></div>
-      </div>
-    </div>
-
     <div class="card" style="margin-top:14px">
       <h2>All stocks</h2>
-      <p class="sub" id="allSub">Click any row for the full breakdown. 📢 = announcement in the last 7 days · ⚡ = unusual trading today.</p>
+      <p class="sub" id="allSub">Click any row for the full breakdown. 📢 = announcement in the last 7 days · ⚡ = unusual trading today (details in their own tabs).</p>
       <div class="filters">
         <input type="search" id="q" placeholder="Search symbol or name" aria-label="Search">
         <div class="seg" id="setSeg">
@@ -243,6 +231,46 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
       <div id="more" style="text-align:center;margin-top:10px"></div>
     </div>
 
+  </section>
+
+  <!-- UNUSUAL TRADING -->
+  <section id="tab-activity" class="hidden">
+    <div class="card">
+      <h2>⚡ Unusual trading today</h2>
+      <p class="sub">Trading that stands out from a stock's normal pattern. Click a stock for its chart and signals.</p>
+      <div class="filters">
+        <div class="seg" id="actSeg">
+          <button data-act="all" aria-pressed="true">All</button>
+          <button data-act="spike" aria-pressed="false">Volume spikes</button>
+          <button data-act="block" aria-pressed="false">Block trades</button>
+          <button data-act="cross" aria-pressed="false">Crossings</button>
+        </div>
+        <label style="font-size:13px;color:var(--text-secondary);display:flex;gap:6px;align-items:center"><input type="checkbox" id="actThin"> Include thinly traded</label>
+      </div>
+      <div class="legend-help">
+        <div><b>Volume spike</b>: on-screen volume at least 2.5× normal for this time of day. Rising day = buyers in control, falling day = sellers.</div>
+        <div><b>Block trade</b>: 1–2 trades carry most of the day's volume, usually one large investor. Counts for less in the signal.</div>
+        <div><b>Crossing</b>: a negotiated deal done off the order book. Shown for information only, not counted in signals.</div>
+      </div>
+      <div class="opp" id="actList"></div>
+    </div>
+  </section>
+
+  <!-- ANNOUNCEMENTS -->
+  <section id="tab-news" class="hidden">
+    <div class="card">
+      <h2>📢 Company announcements</h2>
+      <p class="sub">CSE disclosures from the last 45 days. Tap one to read it, with a link to the official notice (PDF). Tap a symbol to open that stock.</p>
+      <div class="filters">
+        <input type="search" id="annQ" placeholder="Search company, symbol or topic" aria-label="Search announcements">
+        <div class="seg" id="annSeg">
+          <button data-ann="all" aria-pressed="true">All companies</button>
+          <button data-ann="watch" aria-pressed="false">My watchlist</button>
+          <button data-ann="key" aria-pressed="false">Price-moving</button>
+        </div>
+      </div>
+      <div id="annList" class="annlist" style="max-height:none"></div>
+    </div>
   </section>
 
   <!-- PORTFOLIO -->
@@ -408,27 +436,40 @@ function annItem(a, open) {
   if (open) el.open = true;
   return el;
 }
-let annFilter = "all", annShown = 15;
+let annFilter = "all", annShown = 25, annQ = "";
 function renderAnnouncements() {
   const watch = new Set(D.stocks.filter(s => s.watch).map(s => s.symbol));
   let list = ANN();
   if (annFilter === "watch") list = list.filter(a => (a.symbols || []).some(x => watch.has(x)));
   if (annFilter === "key") list = list.filter(a => KEY_CATS.test(a.category || ""));
+  if (annQ) list = list.filter(a => [a.company, a.category, a.remarks, ...(a.symbols || [])].join(" ").toLowerCase().includes(annQ));
+  const recent = ANN().filter(a => a.created && Date.now() - a.created <= 7 * 864e5).length;
+  document.getElementById("cntAnn").textContent = recent || "";
   const el = document.getElementById("annList");
   el.replaceChildren(...[...(list.length ? list.slice(0, annShown).map(a => annItem(a)) : [h("div", {class: "empty"}, "No announcements in this view.")]),
     list.length > annShown ? h("button", {class: "iconbtn", onclick: () => { annShown += 25; renderAnnouncements(); }}, `Show more (${list.length - annShown} left)`) : null].filter(Boolean));
 }
+let actFilter = "all", actThin = false;
+const hasBlock = s => (s.activity.blocks || []).some(b => b.share >= 0.5);
+const isUnusual = s => s.activity && (s.activity.spike || s.activity.crossingQty || hasBlock(s));
 function renderActivity() {
-  const rows = D.stocks.filter(s => s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).some(b => b.share >= 0.5)))
-    .sort((a, b) => (b.activity.crossingQty * b.price + b.turnover) - (a.activity.crossingQty * a.price + a.turnover)).slice(0, 12);
+  const all = D.stocks.filter(isUnusual);
+  document.getElementById("cntAct").textContent = all.length || "";
+  let rows = all.filter(s => actFilter === "all" || (actFilter === "spike" ? s.activity.spike : actFilter === "block" ? hasBlock(s) : s.activity.crossingQty));
+  const hiddenThin = rows.filter(s => !s.liquid && !s.watch && !actThin).length;
+  if (!actThin) rows = rows.filter(s => s.liquid || s.watch);
+  rows.sort((a, b) => (b.activity.crossingQty * b.price + b.turnover) - (a.activity.crossingQty * a.price + a.turnover));
   document.getElementById("actList").replaceChildren(...(rows.length ? rows.map(s => {
     const act = s.flags.filter(f => /^(Unusual volume|Block trade|Crossing)/.test(f));
-    return h("div", {class: "opp-item", style: "grid-template-columns:1fr auto", tabindex: 0, role: "button", onclick: () => openDetail(s.symbol)},
-      h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol.replace(".N0000", "")), " ", h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`),
-        h("span", {style: "font-size:12px;color:var(--text-secondary)"}, " · turnover LKR " + fmtBig(s.turnover))),
-        ...act.map(f => h("div", {class: "why"}, "⚡ " + f))),
+    return h("div", {class: "opp-item", style: "grid-template-columns:1fr auto", tabindex: 0, role: "button", onclick: () => openDetail(s.symbol), onkeydown: e => { if (e.key === "Enter") openDetail(s.symbol); }},
+      h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, s.ann && s.ann.n7 ? h("span", {class: "mk", title: "Recent announcement"}, "📢") : null, " ",
+        h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`),
+        h("span", {style: "font-size:12px;color:var(--text-secondary)"}, " · turnover LKR " + fmtBig(s.turnover) + (s.liquid ? "" : " · thinly traded"))),
+        h("div", {style: "font-size:12px;color:var(--text-secondary)"}, s.name),
+        ...act.map(f => h("div", {class: "why", style: "color:var(--text-primary)"}, "⚡ " + f))),
       badge(sty(s).label));
-  }) : [h("div", {class: "empty"}, "No unusual trading detected so far today.")]));
+  }) : [h("div", {class: "empty"}, "Nothing unusual in this view so far today.")]),
+    ...(hiddenThin ? [h("div", {class: "asof", style: "text-align:center"}, `${hiddenThin} thinly traded stock(s) hidden. Tick "Include thinly traded" to see them.`)] : []));
 }
 
 // ---------- opportunities ----------
@@ -664,12 +705,16 @@ function setStyle(k) { style = k; LS("cse.style", k); render(); }
 document.querySelectorAll("#styleSeg button").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.style)));
 document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
 document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); tableLimit = query ? 9999 : 60; renderTable(); });
+document.getElementById("annQ").addEventListener("input", e => { annQ = e.target.value.toLowerCase(); renderAnnouncements(); });
+document.querySelectorAll("#actSeg button").forEach(b => b.addEventListener("click", () => { actFilter = b.dataset.act; document.querySelectorAll("#actSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderActivity(); }));
+document.getElementById("actThin").addEventListener("change", e => { actThin = e.target.checked; renderActivity(); });
 document.getElementById("thin").addEventListener("change", e => { thin = e.target.checked; renderTable(); });
-document.querySelectorAll("#annSeg button").forEach(b => b.addEventListener("click", () => { annFilter = b.dataset.ann; annShown = 15; document.querySelectorAll("#annSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderAnnouncements(); }));
+document.querySelectorAll("#annSeg button").forEach(b => b.addEventListener("click", () => { annFilter = b.dataset.ann; annShown = 25; document.querySelectorAll("#annSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderAnnouncements(); }));
 document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; renderTable(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
-  ["today", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  ["today", "activity", "news", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  LS("cse.tab", b.dataset.tab);
 }));
 document.getElementById("dClose").addEventListener("click", closeDetail);
 document.getElementById("drawerBg").addEventListener("click", closeDetail);
@@ -682,6 +727,7 @@ document.getElementById("themeBtn").addEventListener("click", () => {
 });
 window.addEventListener("resize", () => { if (detailSym) openDetail(detailSym); });
 
+{ const t = LS("cse.tab"); const b = t && document.querySelector(`.tabs button[data-tab="${t}"]`); if (b) b.click(); }
 load();
 // Refresh every 5 minutes while the page is open (new data lands after each scheduled update).
 if (!window.__DATA__) setInterval(load, 5 * 60 * 1000);

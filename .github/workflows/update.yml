@@ -6,6 +6,9 @@ on:
     - cron: "15 4-8 * * 1-5"   # hourly during the session: 09:45, 10:45 ... 13:45 Colombo
     - cron: "50 9 * * 1-5"     # after the close: 15:20 Colombo (final prices + alerts)
   workflow_dispatch: {}        # "Run workflow" button for a manual refresh
+  push:                        # republish when the page, scripts or watchlist change
+    branches: [main]
+    paths: ["index.html", "config.json", "scripts/**", ".github/workflows/**"]
 
 permissions:
   contents: write   # save price history back to the repo
