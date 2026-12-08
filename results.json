@@ -1,0 +1,388 @@
+{
+ "list:https://www.ft.lk/rss": [
+  "https://www.ft.lk/rss/columns/4",
+  "https://www.ft.lk/rss/ft-click/15",
+  "https://www.ft.lk/rss/ft-lite/6",
+  "https://www.ft.lk/rss/ft-view/58",
+  "https://www.ft.lk/rss/news/3",
+  "https://www.ft.lk/rss/opinion/14",
+  "https://www.ft.lk/rss/sectors/20",
+  "https://www.ft.lk/rss/sport/23",
+  "https://www.ft.lk/rss/top-story/26"
+ ],
+ "list:https://www.dailymirror.lk/rss": [
+  "https://www.dailymirror.lk/rss/Sports/322",
+  "https://www.dailymirror.lk/rss/breaking_news/108",
+  "https://www.dailymirror.lk/rss/business/215",
+  "https://www.dailymirror.lk/rss/business_24_7/395",
+  "https://www.dailymirror.lk/rss/caption_story/110",
+  "https://www.dailymirror.lk/rss/cartoon/167",
+  "https://www.dailymirror.lk/rss/cartoon_of_the_day/167",
+  "https://www.dailymirror.lk/rss/daily_mirror_news_round-up/382",
+  "https://www.dailymirror.lk/rss/dailymirror_video/218",
+  "https://www.dailymirror.lk/rss/dm_audio/376",
+  "https://www.dailymirror.lk/rss/expose/333",
+  "https://www.dailymirror.lk/rss/fact_check/328",
+  "https://www.dailymirror.lk/rss/hard_talk/334",
+  "https://www.dailymirror.lk/rss/insight/374",
+  "https://www.dailymirror.lk/rss/jyotisha_news/312",
+  "https://www.dailymirror.lk/rss/latest_news/155",
+  "https://www.dailymirror.lk/rss/medicine/308",
+  "https://www.dailymirror.lk/rss/mirror-sports-cricket/458",
+  "https://www.dailymirror.lk/rss/mirror_sports/323",
+  "https://www.dailymirror.lk/rss/news_features/131",
+  "https://www.dailymirror.lk/rss/opinion/242",
+  "https://www.dailymirror.lk/rss/plus/352",
+  "https://www.dailymirror.lk/rss/political-gossip/261",
+  "https://www.dailymirror.lk/rss/political_gossip/261",
+  "https://www.dailymirror.lk/rss/sport/244",
+  "https://www.dailymirror.lk/rss/sports_headline/419",
+  "https://www.dailymirror.lk/rss/todays_headlines/419",
+  "https://www.dailymirror.lk/rss/top_story/155",
+  "https://www.dailymirror.lk/rss/videos/218",
+  "https://www.dailymirror.lk/rss/world_news/188",
+  "https://www.dailymirror.lk/rss/world_news/213"
+ ],
+ "list:https://www.ada.lk/rss": [
+  "https://www.ada.lk/rss/business/9",
+  "https://www.ada.lk/rss/cartoon/18",
+  "https://www.ada.lk/rss/deyyo_sakki/15",
+  "https://www.ada.lk/rss/encyclopedia/17",
+  "https://www.ada.lk/rss/latest_news/1",
+  "https://www.ada.lk/rss/news/48",
+  "https://www.ada.lk/rss/sport/6",
+  "https://www.ada.lk/rss/videos/12",
+  "https://www.ada.lk/rss/world_news/14"
+ ],
+ "list:https://www.tamilmirror.lk/rss": [
+  "https://www.tamilmirror.lk/rss/business-analysis/145",
+  "https://www.tamilmirror.lk/rss/crime-news/128",
+  "https://www.tamilmirror.lk/rss/news/175",
+  "https://www.tamilmirror.lk/rss/tm-gossip-news/356",
+  "https://www.tamilmirror.lk/rss/video/52"
+ ],
+ "https://www.ft.lk/rss/": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ft.lk/rss/business/34": {
+  "status": 200,
+  "ct": "text/xml; charset=utf-8",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 10,
+   "sample": [
+    [
+     "Teen Academy and TV Supreme sign MoU to bring Teen Shark to Sri Lankan television",
+     "Tuesday, 8 December 2026 06:37"
+    ],
+    [
+     "PRASL and SLPI launch Certificate in Public Relations and Corporate Communications 2.0",
+     "Tuesday, 8 December 2026 06:24"
+    ],
+    [
+     "BOC seeks to unlock Sri Lanka’s export potential through expanded banking support",
+     "Tuesday, 8 December 2026 06:22"
+    ],
+    [
+     "Dialog Play elevates Sinhala movie entertainment with exclusive Roopa Hala partnership",
+     "Tuesday, 8 December 2026 06:01"
+    ]
+   ]
+  }
+ },
+ "https://www.ft.lk/rss/top-story/26": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ft.lk/rss/news/3": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ft.lk/rss/financial-services/42": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ft.lk/rss/front-page/44": {
+  "status": 200,
+  "ct": "text/xml; charset=utf-8",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 10,
+   "sample": [
+    [
+     "Sustainability must become growth strategy, not compliance cost: Expert",
+     "Tuesday, 8 December 2026 04:30"
+    ],
+    [
+     "Govt. seeking non-debt IMF program after EFF ends in March",
+     "Tuesday, 8 December 2026 04:29"
+    ],
+    [
+     "President calls for mineral sector to be developed as major forex earner",
+     "Tuesday, 8 December 2026 04:27"
+    ],
+    [
+     "Policy uncertainty, red tape outweigh tax  breaks in deterring FDI: IMF",
+     "Tuesday, 8 December 2026 04:26"
+    ]
+   ]
+  }
+ },
+ "https://www.ft.lk/rss/sectors/20": {
+  "status": 200,
+  "ct": "text/xml; charset=utf-8",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 10,
+   "sample": [
+    [
+     "LS.BET Wins South Asia’s Most Prestigious ’Best Operator’ Award",
+     "Tuesday, 8 December 2026 17:01"
+    ],
+    [
+     "Dialog Partners Roopa Hala to Offer Unlimited Sinhala Cinema on Dialog Play",
+     "Tuesday, 8 December 2026 16:47"
+    ],
+    [
+     "Magic has arrived: Australian cast and production crew land in Sri Lanka for ‘Once Upon a Christmas – The Greatest Xmas ",
+     "Tuesday, 8 December 2026 09:57"
+    ],
+    [
+     "Allianz Lanka brings together industry leaders to navigate evolving risk landscape",
+     "Tuesday, 8 December 2026 06:46"
+    ]
+   ]
+  }
+ },
+ "https://www.dailymirror.lk/rss/business-news/273": {
+  "status": 200,
+  "ct": "application/rss+xml",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "Ceylon Steel Buys 9.99% Stake in Seylan Bank PLC from LOLC Group in Rs. 2.8Bn Deal",
+     "2026-12-08 15:02:00"
+    ],
+    [
+     "SriLankan Airlines may need outside experts to recalibrate turnaround plan: IMF",
+     "2026-12-08 12:59:00"
+    ],
+    [
+     "EDB pitches Sri Lanka for export-led Chinese investment",
+     "2026-12-08 12:57:00"
+    ],
+    [
+     "Indian developers eye Sri Lanka property and infrastructure projects",
+     "2026-12-08 12:54:00"
+    ]
+   ]
+  }
+ },
+ "https://www.dailymirror.lk/rss/business/215": {
+  "status": 200,
+  "ct": "application/rss+xml",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "Ceylon Steel Buys 9.99% Stake in Seylan Bank PLC from LOLC Group in Rs. 2.8Bn Deal",
+     "2026-12-08 15:02:00"
+    ],
+    [
+     "SriLankan Airlines may need outside experts to recalibrate turnaround plan: IMF",
+     "2026-12-08 12:59:00"
+    ],
+    [
+     "EDB pitches Sri Lanka for export-led Chinese investment",
+     "2026-12-08 12:57:00"
+    ],
+    [
+     "Indian developers eye Sri Lanka property and infrastructure projects",
+     "2026-12-08 12:54:00"
+    ]
+   ]
+  }
+ },
+ "https://www.dailymirror.lk/rss/breaking_news/108": {
+  "status": 200,
+  "ct": "application/rss+xml",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "Vishmi Gunaratne, Sandeepani nominated for ICC Women’s player of the month",
+     "2026-12-08 18:13:00"
+    ],
+    [
+     "Tree falls on Kandy-Mahaiyawa railway line; clearance work underway",
+     "2026-12-08 17:58:00"
+    ],
+    [
+     "O/L exams scheduled for Dec. 9 and 10 postponed",
+     "2026-12-08 17:55:00"
+    ],
+    [
+     "Major flood risk along Mahaweli River within next 48 hours",
+     "2026-12-08 17:54:00"
+    ]
+   ]
+  }
+ },
+ "https://www.lankadeepa.lk/rss/business/9": {
+  "status": 200,
+  "ct": "text/xml;charset=iso-8859-1",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "2027 ආර්ථික වර්ධන වේගය සියයට 3.9 ක් – IMF පුරෝකථනයක්",
+     "2026-12-08T16:21:00+05:30"
+    ],
+    [
+     "ලැයිස්තුගත රක්ෂණ සමාගම්වල දළ වාරික ආදායම සියයට 20කින් ඉහළට",
+     "2026-12-08T16:19:00+05:30"
+    ],
+    [
+     "VAT ගැටලුවෙන් බෝට්ටු නිෂ්පාදන කර්මාන්තය අර්බුදයක – NCE අනතුරු අඟවයි",
+     "2026-12-08T16:15:00+05:30"
+    ],
+    [
+     "අපනයන ඉලක්ක කරගත්  නිවැරැදි චීන ආයෝජන අවශ්‍යයි - EDB සභාපති මංගල විජේසිංහ",
+     "2026-12-08T16:09:00+05:30"
+    ]
+   ]
+  }
+ },
+ "https://www.lankadeepa.lk/rss/latest_news/1": {
+  "status": 200,
+  "ct": "text/xml;charset=iso-8859-1",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "සපෙළ දින දෙකකින් කල් යයි",
+     "2026-12-08T18:05:00+05:30"
+    ],
+    [
+     "යහපාලන පාරේ දිගටම ගියා නම් අරගලයක් එන්නේ නෑ",
+     "2026-12-08T17:59:00+05:30"
+    ],
+    [
+     "කාන්තාවන්ට අශෝභන ලෙස බැන වැදුණු කොස්තාපල්ගේ වැඩ තහනම්",
+     "2026-12-08T17:15:00+05:30"
+    ],
+    [
+     "අ‘පුර සිසුන් විභාගෙට ගියේ මෙහෙමයි",
+     "2026-12-08T17:14:00+05:30"
+    ]
+   ]
+  }
+ },
+ "https://www.tamilmirror.lk/rss/business-analysis/145": {
+  "status": 200,
+  "ct": "text/xml; charset=utf-8",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 12,
+   "sample": [
+    [
+     "வெள்ளவத்தை கடற்கரையைத் தூய்மைப்படுத்திய லயன்ஸ் மற்றும் லியோ கிளப் உறுப்பினர்கள்",
+     "2026-03-24T15:03:00+05:30"
+    ],
+    [
+     "கைதிருஷ்டி போக்கும் Dettol",
+     "2023-05-07T10:35:00+05:30"
+    ],
+    [
+     "சீனாவுடனான வணிக ஒப்பந்தங்கள் கறைபட்டுள்ளனவா?",
+     "2021-09-20T10:55:00+05:30"
+    ],
+    [
+     "மட்பாண்டக் கைத்தொழில் மண்ணாகி போகிறது",
+     "2021-06-15T09:07:00+05:30"
+    ]
+   ]
+  }
+ },
+ "https://www.tamilmirror.lk/rss/news/175": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ada.lk/rss": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.ada.lk/rss/latest_news/1": {
+  "status": 200,
+  "ct": "text/html; charset=UTF-8",
+  "feed": null
+ },
+ "https://www.deshaya.lk/rss": {
+  "err": "<urlopen error [Errno 111] Connection refused>"
+ },
+ "https://www.divaina.lk/feed": {
+  "status": 200,
+  "ct": "application/rss+xml; charset=UTF-8",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 10,
+   "sample": [
+    [
+     "සාමාන්‍ය පෙළ විභාගයේ විෂයන් දෙකක් කල් දමයි",
+     "Tue, 08 Dec 2026 12:38:29 +0000"
+    ],
+    [
+     "මුහුදට ගසාගෙන ගිය කාන්තාවන් 5ක් බේරා ගනි",
+     "Tue, 08 Dec 2026 08:37:42 +0000"
+    ],
+    [
+     "නිල සංචිත වත්කම් ඉහළට",
+     "Tue, 08 Dec 2026 08:04:00 +0000"
+    ],
+    [
+     "රඛිත,චරිත් අල්ලස් නඩුව අවසන් කරන්නැයි අල්ලස් කොමිසමට නියෝග",
+     "Tue, 08 Dec 2026 05:45:36 +0000"
+    ]
+   ]
+  }
+ },
+ "https://www.sundaytimes.lk/261206/business-times/feed/business_times.xml": {
+  "status": 200,
+  "ct": "text/xml",
+  "feed": {
+   "kind": "rss/atom",
+   "items": 39,
+   "sample": [
+    [
+     "“Snow” in Colombo?",
+     "5 December 2026 @ 2:57 pm"
+    ],
+    [
+     "Lankan opportunities as Japanese Auto makers assess local component output",
+     "5 December 2026 @ 2:55 pm"
+    ],
+    [
+     "Govt. targets idle estates, rewrites plantation future",
+     "5 December 2026 @ 2:52 pm"
+    ],
+    [
+     "Tourism industry  settling for a cozy winter",
+     "5 December 2026 @ 2:49 pm"
+    ]
+   ]
+  }
+ }
+}
