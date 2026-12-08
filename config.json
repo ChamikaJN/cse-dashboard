@@ -1,6 +1,6 @@
 {
   "_help": "Edit this file to change what the dashboard tracks. Add your watchlist below. Style = short | medium | long (which signal you care about for that stock). Do NOT put quantities or buy prices here if the repo is public: enter those in the dashboard's Portfolio tab instead (they stay in your browser).",
-  "universe": "SPSL",
+  "universe": "ALL",
   "watchlist": [
     { "symbol": "JKH.N0000",  "style": "long" },
     { "symbol": "COMB.N0000", "style": "medium" },
@@ -10,6 +10,8 @@
   "alerts": {
     "enabled": true,
     "on_watchlist_signal_change": true,
+    "on_watchlist_unusual_activity": true,
+    "on_watchlist_announcement": true,
     "on_new_buy_watch_sl20": false
   },
   "_fundamentals_help": "Optional. Add trailing EPS (LKR) from annual/quarterly reports to enable P/E in the long-term score, e.g. \"JKH.N0000\": {\"eps\": 1.25}",

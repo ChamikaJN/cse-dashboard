@@ -61,6 +61,7 @@ def main():
     latest = {s["symbol"]: s for s in load(os.path.join(DATA, "latest.json"), {}).get("stocks", [])}
 
     if sent is None:  # first run: remember the state, don't flood you with alerts
+        now["_ann"] = [a["id"] for a in load(os.path.join(DATA, "latest.json"), {}).get("announcements", [])]
         json.dump(now, open(sent_path, "w"))
         print("First run: baseline saved, no alerts sent.")
         return
@@ -70,7 +71,7 @@ def main():
         for w in cfg.get("watchlist", []):
             sym, style = w["symbol"].upper(), w.get("style", "medium")
             old, new = (sent.get(sym) or {}).get(style), (now.get(sym) or {}).get(style)
-            if new and old and new != old and new in ICON:
+            if new and old and new != old and new in ICON and isinstance(old, str):
                 st = latest.get(sym, {})
                 why = "; ".join(st.get("styles", {}).get(style, {}).get("reasons", [])[:2])
                 lines.append(f"{ICON[new]} {sym} ({style}-term): {old} → {new}\n   LKR {st.get('price')} · {why}")
@@ -81,8 +82,35 @@ def main():
                     and (sent.get(sym) or {}).get("medium") != "Buy watch":
                 lines.append(f"🟢 New SL20 buy watch (medium-term): {sym} · LKR {st.get('price')}")
 
+    # Unusual trading and new announcements for watchlist stocks (each reported once).
+    watch = {w["symbol"].upper() for w in cfg.get("watchlist", [])}
+    seen_act = set(sent.get("_act", []))
+    anns = load(os.path.join(DATA, "latest.json"), {}).get("announcements", [])
+    if "_ann" not in sent:   # first run with announcement alerts: don't send the backlog
+        sent["_ann"] = [a["id"] for a in anns]
+    seen_ann = set(sent.get("_ann", []))
+    today = (load(os.path.join(DATA, "signals.json"), {}).get("asOf") or "")[:10]
+    if acfg.get("on_watchlist_unusual_activity", True):
+        for sym in sorted(watch):
+            st = latest.get(sym) or {}
+            act = st.get("activity") or {}
+            if (act.get("spike") or act.get("crossingQty") or act.get("blocks")) and f"{today}:{sym}" not in seen_act:
+                acts = [f for f in st.get("flags", []) if f.startswith(("Unusual volume", "Block trade", "Crossing"))]
+                if acts:
+                    lines.append(f"📊 {sym} unusual trading (LKR {st.get('price')}):\n   " + "\n   ".join(acts))
+                    seen_act.add(f"{today}:{sym}")
+    if acfg.get("on_watchlist_announcement", True):
+        for a in anns:
+            if a["id"] in seen_ann or not (set(a.get("symbols") or []) & watch):
+                continue
+            pdf = (a.get("docs") or [{}])[0].get("url", "")
+            lines.append(f"📢 {', '.join(a['symbols'])}: {a['category'].title()} ({a['date']})"
+                         + (f"\n   {a['remarks']}" if a.get("remarks") else "") + (f"\n   {pdf}" if pdf else ""))
+    now["_act"] = sorted(seen_act)[-200:]
+    now["_ann"] = sorted(seen_ann | {a["id"] for a in anns})[-1000:]
+
     if lines:
-        text = "CSE dashboard: signal changes\n\n" + "\n\n".join(lines) + \
+        text = "CSE dashboard update\n\n" + "\n\n".join(lines) + \
                "\n\nScreening signals only, not financial advice."
         print(text)
         ok_t = ok_e = False
@@ -91,7 +119,7 @@ def main():
         except Exception as e:
             print("Telegram failed:", e)
         try:
-            ok_e = send_email("CSE dashboard: signal changes", text)
+            ok_e = send_email("CSE dashboard update", text)
         except Exception as e:
             print("Email failed:", e)
         print(f"telegram={ok_t} email={ok_e}")

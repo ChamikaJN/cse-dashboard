@@ -4,3 +4,4 @@ _site/
 data/latest.json
 data/snapshot.json
 data/signals.json
+data/stocks/

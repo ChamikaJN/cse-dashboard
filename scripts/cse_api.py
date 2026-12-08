@@ -81,5 +81,24 @@ def all_sectors():
     return post("allSectors") or []
 
 
+def detailed_trades():
+    """Today's trades for the WHOLE market, grouped by stock and price level:
+    symbol, price, qty (shares), trades (number of trades at that price).
+    Unlike tradeSummary.sharevolume, this INCLUDES negotiated crossings."""
+    return (post("detailedTrades") or {}).get("reqDetailTrades", [])
+
+
 def announcements():
+    """Latest ~100 company disclosures (whole market). Has announcementId, company, category, date."""
     return (post("approvedAnnouncement") or {}).get("approvedAnnouncements", [])
+
+
+def announcement_detail(announcement_id):
+    """Full notice: reqBaseAnnouncement (dType, remarks, symbol e.g. 'VLL', type-specific fields)
+    and reqAnnouncementDocs (PDFs: baseUrl + fileUrl)."""
+    return post("getAnnouncementById", {"announcementId": announcement_id}) or {}
+
+
+def financial_reports():
+    """Latest interim/annual reports: name, symbol (short, e.g. 'EXT'), fileText, path (PDF on cdn.cse.lk)."""
+    return (post("getFinancialAnnouncement") or {}).get("reqFinancialAnnouncemnets", [])

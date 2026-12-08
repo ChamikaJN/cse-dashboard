@@ -15,6 +15,7 @@ import json
 import math
 import os
 import statistics as st
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -158,14 +159,22 @@ def session_fraction(market):
     return min(1.0, max(0.1, mins / 300))
 
 
-def score_short(c, vols, today_vol, today_pct, frac=1.0):
+SPIKE = 2.5        # volume >= 2.5x normal = "unusual volume"
+BLOCK_DOMINANT = 0.5  # one or two trades carrying >= 50% of the day's on-screen volume
+
+
+def volume_ratio(vols, today_vol, frac):
+    """Today's on-screen volume vs the median of the previous 20 sessions.
+    Intraday, the baseline is scaled to the share of the session that has passed."""
+    base = st.median(vols[-21:-1]) if len(vols) >= 21 else None
+    return (today_vol / (base * frac)) if base and today_vol else None
+
+
+def score_short(c, vr, today_pct, block_share=0.0):
     price = c[-1]
     d20 = pct_diff(price, sma(c, 20))
     r = rsi(c)
     h = macd_hist(c)
-    vol_base = st.median(vols[-21:-1]) if len(vols) >= 21 else None
-    # Intraday, compare with the share of a normal day's volume expected by now.
-    vr = (today_vol / (vol_base * frac)) if vol_base and today_vol else None
     m5 = ret(c, 5)
 
     if h:
@@ -185,6 +194,10 @@ def score_short(c, vols, today_vol, today_pct, frac=1.0):
         up = (today_pct or 0) >= 0
         vs = 80 if up else 20
         vt = f"Volume {vr:.1f}x normal on a {'rising' if up else 'falling'} day ({'buyers' if up else 'sellers'} in control)"
+        if block_share >= BLOCK_DOMINANT:
+            # One big trade is one investor, not broad demand: count only half the signal.
+            vs = 50 + (vs - 50) / 2
+            vt += f"; but {block_share*100:.0f}% came from 1-2 block trades, so it counts for less"
     else:
         vs, vt = 50, f"Volume is {'light' if vr < 0.6 else 'normal'} ({vr:.1f}x the usual level for this time of day)"
 
@@ -275,20 +288,42 @@ def norm(s):
 
 
 def match_announcements(anns, stocks):
-    # Announcements carry the company name, not the symbol. Voting (.N) and non-voting (.X)
-    # shares share a name, so one announcement can belong to both.
-    by_name = {}
+    """Link each notice to stock symbols. Notices carry a short code (e.g. 'COMB'), which covers
+    both the voting (.N) and non-voting (.X) shares; fall back to the company name."""
+    by_short, by_name = {}, {}
     for s in stocks:
+        by_short.setdefault(s["symbol"].split(".")[0], []).append(s["symbol"])
         by_name.setdefault(norm(s["name"]), []).append(s["symbol"])
-    out = {}
+    per_stock = {}
     for a in anns:
-        syms = [a["symbol"]] if a.get("symbol") else by_name.get(norm(a.get("company")), [])
+        syms = by_short.get((a.get("short") or "").upper()) or by_name.get(norm(a.get("company")), [])
+        a["symbols"] = syms
         for sym in syms:
-            out.setdefault(sym, []).append({
-                "date": a.get("dateOfAnnouncement"), "category": a.get("announcementCategory"),
-                "xd": a.get("xd"), "paymentDate": a.get("paymentDate"), "remarks": a.get("remarks"),
-            })
-    return out
+            per_stock.setdefault(sym, []).append(a)
+    return per_stock
+
+
+FLAG_WORDS = ("FINANCIAL", "DIVIDEND", "RIGHTS", "SUBDIVISION", "SCRIP", "HALT", "SUSPEN",
+              "GENERAL MEETING", "DEALINGS BY DIRECTORS", "MANDATORY OFFER", "TAKEOVER", "DELIST", "WATCH LIST")
+
+
+def activity_flags(s, vr):
+    """Plain-language flags for unusual trading today."""
+    flags = []
+    if vr is not None and vr >= SPIKE:
+        up = (s.get("pct") or 0) >= 0
+        flags.append(f"Unusual volume: {vr:.1f}x normal on a {'rising' if up else 'falling'} day")
+    vol = s.get("volume") or 0
+    for b in s.get("blocks", [])[:1]:
+        if b["share"] >= BLOCK_DOMINANT:
+            flags.append(f"Block trade: {b['qty']:,} shares at LKR {b['price']:,} in {b['trades']} trade"
+                         f"{'s' if b['trades'] > 1 else ''} ({b['share']*100:.0f}% of today's volume), likely one large investor")
+    cq = s.get("crossingQty") or 0
+    if cq:
+        val = cq * (s.get("price") or 0)
+        flags.append(f"Crossing: {cq:,} shares (about LKR {val/1e6:,.1f} mn) traded as a negotiated deal off the order book"
+                     f"{f', {cq/vol:.1f}x the on-screen volume' if vol else ''}. Not counted in the volume signal")
+    return flags
 
 
 # ---- main ----------------------------------------------------------------
@@ -316,17 +351,20 @@ def main():
     sl20_r3 = [r3[s["symbol"]] for s in snap["stocks"] if s["sl20"] and r3[s["symbol"]] is not None]
     bench = st.median(sl20_r3) if sl20_r3 else None
 
-    ann = match_announcements(snap.get("announcements", []), snap["stocks"])
+    anns = snap.get("announcements", [])
+    ann = match_announcements(anns, snap["stocks"])
+    now_ms = time.time() * 1000
+    detail_dir = os.path.join(DATA, "stocks")
+    os.makedirs(detail_dir, exist_ok=True)
+
     out_stocks, signals = [], {}
     for s in snap["stocks"]:
         sym, bars, c = s["symbol"], hist[s["symbol"]], closes[s["symbol"]]
-        if len(c) < 30:
+        if len(c) < 2:
             continue
-        vols = [b[4] for b in bars]
-        # Note: CSE's "crossingVolume" field currently mirrors total volume, so it can't be used to strip
-        # out negotiated crossings. Using the 20-day MEDIAN as the baseline keeps one-off big deals from
-        # skewing the "normal volume" level.
-        today_vol = (s["volume"] or 0) if s["tradedToday"] else None
+        vols = [b[4] for b in bars]   # on-screen volume (crossings are excluded by CSE's tradeSummary)
+        vr = volume_ratio(vols, s["volume"], frac) if s["tradedToday"] else None
+        top_block = max([b["share"] for b in s.get("blocks", [])] or [0])
         turns = [b[1] * b[4] for b in bars[-20:]]
         avg_turn = st.median(turns) if turns else 0
         liquid = avg_turn >= min_turn
@@ -334,46 +372,51 @@ def main():
         eps = (fundamentals.get(sym) or {}).get("eps")
 
         styles = {
-            "short": combine(score_short(c, vols, today_vol, s["pct"], frac), liquid, len(c) >= 35),
+            "short": combine(score_short(c, vr, s["pct"], top_block), liquid, len(c) >= 35),
             "medium": combine(score_medium(c, rel), liquid, len(c) >= 60),
             "long": combine(score_long(c, eps, market_pe), liquid, len(c) >= 200),
         }
-        flags = []
-        for a in ann.get(sym, [])[:5]:
+        news = ann.get(sym, [])
+        flags = activity_flags(s, vr)
+        for a in news[:6]:
+            cat = (a.get("category") or "").upper()
             if a.get("xd"):
-                flags.append(f"XD {a['xd']} ({a['category'].title()}): expect a price drop that is not a sell signal")
-            elif a["category"] and any(k in a["category"] for k in ("FINANCIAL", "DIVIDEND", "RIGHTS", "SUBDIVISION", "SCRIP", "HALT", "SUSPEN", "GENERAL MEETING")):
-                flags.append(f"{a['category'].title()} ({a['date']})")
-
+                flags.append(f"XD {a['xd']} ({cat.title()}): expect a price drop that is not a sell signal")
+            elif any(k in cat for k in FLAG_WORDS):
+                flags.append(f"{cat.title()} ({a['date']})")
+        recent7 = [a for a in news if a.get("created") and now_ms - a["created"] <= 7 * 864e5]
+        ind = {
+            "rsi": rsi(c), "sma20": sma(c, 20), "sma50": sma(c, 50), "sma200": sma(c, 200),
+            "ret5": ret(c, 5), "ret63": r3[sym], "ret245": ret(c, min(len(c) - 1, 245)),
+            "vol": ann_vol(c), "hi52": max(c[-245:]), "lo52": min(c[-245:]), "bars": len(c),
+        }
+        # Light row for the main page ...
         out_stocks.append({
-            **{k: s[k] for k in ("symbol", "name", "price", "change", "pct", "high", "low", "volume",
-                                 "turnover", "marketCap", "tradedToday", "sl20", "watch")},
-            "watchStyle": styles_for.get(sym),
-            "avgTurnover20": round(avg_turn),
-            "liquid": liquid,
-            "ind": {
-                "rsi": rsi(c), "sma20": sma(c, 20), "sma50": sma(c, 50), "sma200": sma(c, 200),
-                "ret5": ret(c, 5), "ret63": r3[sym], "ret245": ret(c, min(len(c) - 1, 245)),
-                "vol": ann_vol(c), "hi52": max(c[-245:]), "lo52": min(c[-245:]), "bars": len(c),
-            },
-            "styles": styles,
+            **{k: s.get(k) for k in ("symbol", "name", "price", "change", "pct", "volume", "turnover", "trades",
+                                     "marketCap", "tradedToday", "sl20", "watch")},
+            "watchStyle": styles_for.get(sym), "avgTurnover20": round(avg_turn), "liquid": liquid,
+            "styles": {k: {"score": v["score"], "label": v["label"], "reasons": v["reasons"][:2]} for k, v in styles.items()},
             "flags": flags,
-            "news": ann.get(sym, [])[:6],
-            # compact chart series: [date, close, volume] for the last ~1 year
+            "activity": {"volRatio": round(vr, 2) if vr else None, "crossingQty": s.get("crossingQty") or 0,
+                         "blocks": s.get("blocks", []), "spike": bool(vr and vr >= SPIKE)},
+            "ann": {"n7": len(recent7), "n": len(news), "ids": [a["id"] for a in news[:12]]},
+        })
+        # ... and full detail, loaded only when a stock is opened.
+        save(os.path.join(detail_dir, f"{sym}.json"), {
+            "symbol": sym, "ind": ind, "styles": styles,
             "series": [[b[0], b[1], b[4]] for b in bars[-260:]],
         })
         signals[sym] = {k: v["label"] for k, v in styles.items()}
 
     latest = {
         "market": snap["market"],
-        "sectors": snap.get("sectors", []),
-        "marketHistory": (load(os.path.join(DATA, "market_history.json"), []) or [])[-60:],
         "stocks": out_stocks,
-        "thresholds": {"buy": BUY, "sell": SELL},
+        "announcements": [a for a in anns if a.get("symbols")][:250],
+        "thresholds": {"buy": BUY, "sell": SELL, "spike": SPIKE},
     }
     save(os.path.join(DATA, "latest.json"), latest)
     save(os.path.join(DATA, "signals.json"), {"asOf": snap["market"]["asOf"], "signals": signals})
-    print(f"Scored {len(out_stocks)} stocks")
+    print(f"Scored {len(out_stocks)} stocks, {len(latest['announcements'])} linked announcements")
 
 
 if __name__ == "__main__":

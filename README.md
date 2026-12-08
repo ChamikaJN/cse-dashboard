@@ -1,7 +1,10 @@
 # CSE Signals Dashboard
 
 A self-updating dashboard of buy/sell **screening signals** for the Colombo Stock Exchange.
-It tracks the S&P SL20 stocks plus your own watchlist and gives short-, medium- and long-term signals.
+It covers every listed stock (about 283) and gives short-, medium- and long-term signals, plus:
+
+- ⚡ **Unusual trading:** volume spikes, block trades and crossings (negotiated off-book deals)
+- 📢 **Announcements:** company notices linked to each stock, readable on the dashboard, with the official PDF
 
 - Runs free on **GitHub Actions**: hourly during market hours, plus a final update at 15:20 Colombo time
 - Publishes to **GitHub Pages**, so you can open it on your phone or laptop
@@ -50,6 +53,8 @@ On a different device or browser, you'll need to enter them again.
 
 ## Tuning
 
+- `universe`: `"ALL"` (every listed stock) or `"SPSL"` (S&P SL20 only). The watchlist is always included.
+- `alerts`: switch individual alert types on or off: signal changes, unusual trading, and new announcements for watchlist stocks.
 - `liquidity_min_turnover_lkr`: stocks with a typical daily turnover below this are marked "Avoid (illiquid)".
 - `fundamentals`: add trailing EPS per symbol (from annual or quarterly reports) to include P/E in the long-term score.
 - Score thresholds (65 / 35) and factor weights are at the top of `scripts/analyze.py`.

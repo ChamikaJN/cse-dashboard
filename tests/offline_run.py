@@ -103,12 +103,45 @@ def fake_api():
            ("Utilities", 0.58), ("Real Estate Management&Development", 0.25),
            ("ALL SHARE PRICE INDEX", -0.29), ("S&P SL20", 0.07)]
     cse_api.all_sectors = lambda: [{"name": n, "percentage": p, "indexValue": 1000} for n, p in sec]
+    # Detailed trades: normal levels for everyone, plus test cases:
+    #   JKH  - a 5,000,000-share crossing (in detail but not in tradeSummary volume)
+    #   HAYL - one 6,000-share block trade (68% of on-screen volume)
+    #   SAMP - 4x volume spike spread over many trades
+    detail = []
+    for k, v in T.items():
+        vol = v[6] * (4 if k == "SAMP.N0000" else 1)
+        if k == "HAYL.N0000":
+            detail += [{"symbol": k, "price": 230.0, "qty": 6000, "trades": 1}, {"symbol": k, "price": 229.75, "qty": vol - 6000, "trades": 60}]
+        else:
+            detail.append({"symbol": k, "price": v[2], "qty": vol, "trades": 80})
+    detail.append({"symbol": "JKH.N0000", "price": 18.75, "qty": 5_000_000, "trades": 1})
+    for t in trades:
+        if t["symbol"] == "SAMP.N0000":
+            t["sharevolume"] *= 4; t["turnover"] *= 4
+    cse_api.detailed_trades = lambda: detail
+    created = int(now.timestamp() * 1000) - 3600_000
     cse_api.announcements = lambda: [
-        {"company": "SAMPATH BANK PLC", "symbol": None, "announcementCategory": "EXTRAORDINARY GENERAL MEETING (INITIAL)", "dateOfAnnouncement": "08 Dec 2026", "xd": None},
-        {"company": "COMMERCIAL BANK OF CEYLON PLC", "symbol": None, "announcementCategory": "CASH DIVIDEND", "dateOfAnnouncement": "05 Dec 2026", "xd": "15 Dec 2026", "paymentDate": "24 Dec 2026"},
-        {"company": "VIDULLANKA PLC", "symbol": None, "announcementCategory": "DEALINGS BY DIRECTORS", "dateOfAnnouncement": "08 Dec 2026", "xd": None},
+        {"announcementId": 40405, "company": "SAMPATH BANK PLC", "announcementCategory": "EXTRAORDINARY GENERAL MEETING (INITIAL)", "dateOfAnnouncement": "08 Dec 2026", "createdDate": created},
+        {"announcementId": 40370, "company": "COMMERCIAL BANK OF CEYLON PLC", "announcementCategory": "CASH DIVIDEND", "dateOfAnnouncement": "05 Dec 2026", "createdDate": created - 3 * 864e5, "xd": "15 Dec 2026", "paymentDate": "24 Dec 2026"},
+        {"announcementId": 40401, "company": "JOHN KEELLS HOLDINGS PLC", "announcementCategory": "DEALINGS BY DIRECTORS", "dateOfAnnouncement": "08 Dec 2026", "createdDate": created},
+        {"announcementId": 40399, "company": "VIDULLANKA PLC", "announcementCategory": "DEALINGS BY DIRECTORS", "dateOfAnnouncement": "08 Dec 2026", "createdDate": created},
     ]
-    import collect
+    details = {
+        40405: {"reqBaseAnnouncement": {"symbol": "SAMP", "remarks": None, "dType": "EGM", "dateOfMeeting": "30 Dec 2026", "venue": "Sampath Centre, Colombo 02"},
+                "reqAnnouncementDocs": [{"fileUrl": "cmt/announcement_portal_prod/SAMP EGM notice.pdf", "baseUrl": "https://cdn.cse.lk/", "fileOriginalName": "SAMP EGM notice.pdf"}]},
+        40370: {"reqBaseAnnouncement": {"symbol": "COMB", "remarks": "First interim dividend", "dps": 4.5, "xd": "15 Dec 2026", "paymentDate": "24 Dec 2026"},
+                "reqAnnouncementDocs": [{"fileUrl": "cmt/announcement_portal_prod/COMB dividend.pdf", "baseUrl": "https://cdn.cse.lk/"}]},
+        40401: {"reqBaseAnnouncement": {"symbol": "JKH", "remarks": "Mr. A. Director - Purchase - Voting Shares", "dircetorsName": "Mr. A. Director",
+                                        "natureOfDir": "Executive Director", "accTypeOwnAcc": True,
+                                        "directorTransactions": [{"dirId": 1, "transType": "Purchase", "transactionDate": "07 Dec 2026", "quantity": 250000.0, "price": 18.7}]},
+                "reqAnnouncementDocs": [{"fileUrl": "cmt/announcement_portal_prod/JKH dealing.pdf", "baseUrl": "https://cdn.cse.lk/"}]},
+        40399: {"reqBaseAnnouncement": {"symbol": "VLL", "remarks": "Not tracked"}, "reqAnnouncementDocs": []},
+    }
+    cse_api.announcement_detail = lambda i: details.get(int(i), {})
+    cse_api.financial_reports = lambda: [{"id": 54009, "name": "HEMAS HOLDINGS PLC", "symbol": "HHL", "fileText": "Interim Financial Statements - Q2 2026/27",
+                                          "path": "cmt/upload_report_file/325_1796613452277.pdf", "uploadedDate": "07 Dec 2026 08:47:32 AM"}]
+    import collect, announcements as am
+    am.dt = dt
     collect.dt = type("D", (), {"datetime": type("X", (dt.datetime,), {"now": staticmethod(lambda tz=None: now)}),
                                 "timezone": dt.timezone, "timedelta": dt.timedelta})
     return collect
@@ -116,6 +149,7 @@ def fake_api():
 
 if __name__ == "__main__":
     shutil.rmtree(os.path.join(ROOT, "data"), ignore_errors=True)
+    os.environ["FULL_REFRESH"] = "1"
     collect = fake_api()
     collect.main()
     import analyze

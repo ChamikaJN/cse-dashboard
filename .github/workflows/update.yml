@@ -30,6 +30,9 @@ jobs:
           python-version: "3.12"
 
       - name: Collect data from cse.lk
+        env:
+          # After the close, re-download each stock's 1-year daily history (keeps it exact).
+          FULL_REFRESH: ${{ github.event.schedule == '50 9 * * 1-5' && '1' || '0' }}
         run: python scripts/collect.py
 
       - name: Score stocks
@@ -51,8 +54,9 @@ jobs:
         run: |
           git config user.name "cse-dashboard-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/history data/market_history.json data/signals_sent.json
+          git add data/history data/market_history.json data/signals_sent.json data/announcements.json
           git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Colombo date '+%Y-%m-%d %H:%M')"
+          git pull --rebase --quiet || true
           git push
 
       - name: Build site
@@ -60,6 +64,7 @@ jobs:
           mkdir -p _site/data
           cp index.html _site/
           cp data/latest.json _site/data/
+          cp -r data/stocks _site/data/
           touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3

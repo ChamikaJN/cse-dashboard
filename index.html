@@ -99,10 +99,6 @@ tbody tr{cursor:pointer} tbody tr:hover td{background:var(--surface-2)}
 .tag{font-size:11px;font-weight:650;color:var(--text-secondary);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:5px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 input[type=search],input[type=number],input[type=text],select{font:inherit;color:var(--text-primary);background:var(--surface-1);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-.sectors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px;border-radius:10px;overflow:hidden}
-.sec{padding:10px;min-height:62px;cursor:default}
-.sec .n{font-size:12px;font-weight:600;line-height:1.25}
-.sec .p{font-size:15px;font-weight:700;margin-top:4px}
 /* drawer */
 .drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--surface-1);z-index:21;overflow:auto;transform:translateX(100%);transition:transform .2s ease;border-left:1px solid var(--line)}
@@ -138,6 +134,21 @@ ul.clean{margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px}
 .btn{font:inherit;font-weight:600;background:var(--text-primary);color:var(--surface-1);border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
 .link{background:none;border:0;color:var(--crit-text);cursor:pointer;font:inherit;font-size:12px}
 footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6}
+.annlist{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+details.ann{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface-1)}
+details.ann[open]{background:var(--surface-2)}
+details.ann summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline}
+details.ann summary::-webkit-details-marker{display:none}
+details.ann .d{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+details.ann .c{font-weight:650;font-size:13px}
+details.ann .r{grid-column:2;font-size:12.5px;color:var(--text-secondary)}
+details.ann .body{margin-top:8px;font-size:13px}
+details.ann table{font-size:12.5px;margin:4px 0 8px}
+details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cursor:default}
+.symchip{font-size:11.5px;font-weight:700;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-right:4px;cursor:pointer;background:var(--surface-1)}
+.pdf{display:inline-flex;gap:6px;align-items:center;font-weight:600;color:var(--accent);text-decoration:none;margin:4px 12px 0 0}
+.pdf:hover{text-decoration:underline}
+.mk{font-size:12px;margin-left:4px}
 .help p{margin:0 0 10px;color:var(--text-secondary)} .help h3{font-size:14px;margin:16px 0 6px}
 </style>
 </head>
@@ -184,16 +195,37 @@ footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6
       </div>
     </div>
 
+    <div class="grid two">
+      <div class="card">
+        <h2>⚡ Unusual trading today</h2>
+        <p class="sub">Volume spikes (2.5× normal or more), block trades (1–2 trades carrying most of the volume) and crossings (negotiated deals off the order book).</p>
+        <div class="opp" id="actList"></div>
+      </div>
+      <div class="card">
+        <h2>📢 Latest announcements</h2>
+        <p class="sub">Company disclosures from the CSE. Tap one to read it, with a link to the official notice.</p>
+        <div class="seg" id="annSeg" style="margin-bottom:8px">
+          <button data-ann="all" aria-pressed="true">All companies</button>
+          <button data-ann="watch" aria-pressed="false">My watchlist</button>
+          <button data-ann="key" aria-pressed="false">Price-moving</button>
+        </div>
+        <div id="annList" class="annlist"></div>
+      </div>
+    </div>
+
     <div class="card" style="margin-top:14px">
-      <h2>All tracked stocks</h2>
-      <p class="sub">S&amp;P SL20 plus your watchlist. Click any row for the full breakdown.</p>
+      <h2>All stocks</h2>
+      <p class="sub" id="allSub">Click any row for the full breakdown. 📢 = announcement in the last 7 days · ⚡ = unusual trading today.</p>
       <div class="filters">
         <input type="search" id="q" placeholder="Search symbol or name" aria-label="Search">
         <div class="seg" id="setSeg">
-          <button data-set="all" aria-pressed="true">All</button>
-          <button data-set="watch" aria-pressed="false">Watchlist</button>
+          <button data-set="all" aria-pressed="true">All market</button>
           <button data-set="sl20" aria-pressed="false">SL20</button>
+          <button data-set="watch" aria-pressed="false">Watchlist</button>
+          <button data-set="ann" aria-pressed="false">📢 Announced</button>
+          <button data-set="act" aria-pressed="false">⚡ Unusual</button>
         </div>
+        <label style="font-size:13px;color:var(--text-secondary);display:flex;gap:6px;align-items:center"><input type="checkbox" id="thin"> Include thinly traded</label>
       </div>
       <div class="tbl-wrap">
         <table id="tbl">
@@ -208,13 +240,9 @@ footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6
           <tbody></tbody>
         </table>
       </div>
+      <div id="more" style="text-align:center;margin-top:10px"></div>
     </div>
 
-    <div class="card" style="margin-top:14px">
-      <h2>Sectors today</h2>
-      <p class="sub">S&amp;P/CSE sector index change. Blue = up, red = down, grey = flat.</p>
-      <div class="sectors" id="sectors"></div>
-    </div>
   </section>
 
   <!-- PORTFOLIO -->
@@ -254,6 +282,12 @@ footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6
       <p>200-day trend, golden/death cross (50 vs 200-day), 12-month return, price stability, distance from the 52-week high, and P/E if you add EPS figures in <code>config.json</code>.</p>
       <h3>CSE-specific notes</h3>
       <p>XD (ex-dividend) dates cause a price drop that is not a real sell signal. The dashboard flags these from CSE announcements. Foreign net buying/selling is shown for the last completed day.</p>
+      <h3>Unusual trading (⚡)</h3>
+      <p><b>Volume spike:</b> today's on-screen volume is 2.5× or more of the stock's normal (20-day median), adjusted for time of day. A spike on a rising day suggests buyers are in control; on a falling day, sellers. It feeds the short-term score.</p>
+      <p><b>Block trade:</b> one or two trades carrying at least half of the day's volume, usually one large investor. The volume signal counts only half as much, because it isn't broad demand.</p>
+      <p><b>Crossing:</b> a negotiated deal between two parties, done off the order book. It's shown for information but never counted in the volume signal, because the price was agreed privately.</p>
+      <h3>Announcements (📢)</h3>
+      <p>CSE company disclosures from the last 45 days are linked to each stock. Open one to read its key details and the official PDF. Price-moving types (dividends, rights issues, results, director dealings, trading halts, offers) are also flagged on the stock.</p>
       <h3>Limits</h3>
       <p>Signals are a screening tool built only from price, volume and public announcements. They are not predictions and not financial advice. Check company results and news before acting.</p>
     </div>
@@ -276,7 +310,8 @@ footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6
 "use strict";
 const STYLE_NAMES = {short:"Short term", medium:"Medium term", long:"Long term"};
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
-let D = null, style = LS("cse.style") || "medium", set = "all", sortK = "score", sortDir = -1, query = "";
+let D = null, style = LS("cse.style") || "medium", set = "all", sortK = "score", sortDir = -1, query = "", thin = false, tableLimit = 60;
+const DETAIL = {};
 
 // ---------- helpers ----------
 function h(tag, attrs, ...kids) {
@@ -325,7 +360,7 @@ function render() {
   if (D.sample) { const b = document.getElementById("banner"); b.textContent = D.sample; b.classList.remove("hidden"); }
   document.querySelectorAll("#styleSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.style === style));
   const dl = document.getElementById("symList"); dl.replaceChildren(...D.stocks.map(s => h("option", {value: s.symbol}, s.name)));
-  renderPulse(); renderOpps(); renderTable(); renderSectors(); renderPortfolio();
+  renderPulse(); renderOpps(); renderActivity(); renderAnnouncements(); renderTable(); renderPortfolio();
 }
 
 // ---------- pulse ----------
@@ -348,18 +383,66 @@ function renderPulse() {
   );
 }
 
+// ---------- markers & announcements ----------
+const ANN = () => D.announcements || [];
+const annById = () => Object.fromEntries(ANN().map(a => [a.id, a]));
+const flagIcon = f => /^(Unusual volume|Block trade|Crossing)/.test(f) ? "⚡ " : "⚠ ";
+const KEY_CATS = /DIVIDEND|RIGHTS|FINANCIAL|SUBDIVISION|SCRIP|HALT|SUSPEN|GENERAL MEETING|DEALINGS BY DIRECTORS|MANDATORY OFFER|TAKEOVER|DELIST|WATCH LIST|ACQUISITION|DISPOSAL|BONUS|REPURCHASE/i;
+function markers(s) {
+  const out = [];
+  if (s.ann && s.ann.n7) out.push(h("span", {class: "mk", title: s.ann.n7 + " announcement(s) in the last 7 days"}, "📢"));
+  if (s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).length)) out.push(h("span", {class: "mk", title: "Unusual trading today"}, "⚡"));
+  return out;
+}
+function annItem(a, open) {
+  const body = h("div", {class: "body"});
+  const syms = (a.symbols || []).map(x => h("span", {class: "symchip", role: "button", tabindex: 0, onclick: e => { e.preventDefault(); openDetail(x); }}, x.replace(".N0000", "")));
+  if (a.facts && a.facts.length) body.append(h("table", {}, h("tbody", {}, ...a.facts.map(([k, v]) => h("tr", {}, h("td", {style: "color:var(--text-secondary)"}, k), h("td", {}, v))))));
+  for (const t of a.tables || []) body.append(h("div", {style: "font-weight:600;font-size:12.5px;margin-top:6px"}, t.title),
+    h("div", {style: "overflow:auto"}, h("table", {}, h("thead", {}, h("tr", {}, ...t.cols.map(c => h("th", {}, c)))), h("tbody", {}, ...t.rows.map(r => h("tr", {}, ...r.map(v => h("td", {}, v))))))));
+  if (!(a.facts || []).length && !(a.tables || []).length && !a.remarks) body.append(h("div", {class: "asof"}, "Details are in the official notice."));
+  body.append(h("div", {}, ...(a.docs || []).map(d => h("a", {class: "pdf", href: d.url, target: "_blank", rel: "noopener"}, "📄 Open official notice (PDF)"))));
+  const el = h("details", {class: "ann"},
+    h("summary", {}, h("span", {class: "d"}, a.date || ""), h("span", {}, ...syms, h("span", {class: "c"}, (a.category || "").toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()))),
+      a.remarks ? h("span", {class: "r"}, a.remarks) : null), body);
+  if (open) el.open = true;
+  return el;
+}
+let annFilter = "all", annShown = 15;
+function renderAnnouncements() {
+  const watch = new Set(D.stocks.filter(s => s.watch).map(s => s.symbol));
+  let list = ANN();
+  if (annFilter === "watch") list = list.filter(a => (a.symbols || []).some(x => watch.has(x)));
+  if (annFilter === "key") list = list.filter(a => KEY_CATS.test(a.category || ""));
+  const el = document.getElementById("annList");
+  el.replaceChildren(...[...(list.length ? list.slice(0, annShown).map(a => annItem(a)) : [h("div", {class: "empty"}, "No announcements in this view.")]),
+    list.length > annShown ? h("button", {class: "iconbtn", onclick: () => { annShown += 25; renderAnnouncements(); }}, `Show more (${list.length - annShown} left)`) : null].filter(Boolean));
+}
+function renderActivity() {
+  const rows = D.stocks.filter(s => s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).some(b => b.share >= 0.5)))
+    .sort((a, b) => (b.activity.crossingQty * b.price + b.turnover) - (a.activity.crossingQty * a.price + a.turnover)).slice(0, 12);
+  document.getElementById("actList").replaceChildren(...(rows.length ? rows.map(s => {
+    const act = s.flags.filter(f => /^(Unusual volume|Block trade|Crossing)/.test(f));
+    return h("div", {class: "opp-item", style: "grid-template-columns:1fr auto", tabindex: 0, role: "button", onclick: () => openDetail(s.symbol)},
+      h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol.replace(".N0000", "")), " ", h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`),
+        h("span", {style: "font-size:12px;color:var(--text-secondary)"}, " · turnover LKR " + fmtBig(s.turnover))),
+        ...act.map(f => h("div", {class: "why"}, "⚡ " + f))),
+      badge(sty(s).label));
+  }) : [h("div", {class: "empty"}, "No unusual trading detected so far today.")]));
+}
+
 // ---------- opportunities ----------
 function oppItem(s) {
   const x = sty(s);
   return h("div", {class: "opp-item", tabindex: 0, role: "button", onclick: () => openDetail(s.symbol), onkeydown: e => { if (e.key === "Enter") openDetail(s.symbol); }},
     scoreBox(x.score, x.label),
-    h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol.replace(".N0000", "")), s.watch ? h("span", {class: "tag"}, "WATCH") : null, " ",
+    h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol.replace(".N0000", "")), s.watch ? h("span", {class: "tag"}, "WATCH") : null, ...markers(s), " ",
       h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`)),
-      h("div", {class: "why"}, (x.reasons || [])[0] || ""), s.flags.length ? h("div", {class: "flagtxt"}, "⚠ " + s.flags[0]) : null),
+      h("div", {class: "why"}, (x.reasons || [])[0] || ""), s.flags.length ? h("div", {class: "flagtxt"}, flagIcon(s.flags[0]) + s.flags[0]) : null),
     badge(x.label));
 }
 function renderOpps() {
-  const scored = D.stocks.filter(s => sty(s).score != null);
+  const scored = D.stocks.filter(s => sty(s).score != null && s.liquid);
   const buy = scored.filter(s => sty(s).label === "Buy watch").sort((a, b) => sty(b).score - sty(a).score).slice(0, 8);
   const sell = scored.filter(s => sty(s).label === "Sell watch").sort((a, b) => sty(a).score - sty(b).score).slice(0, 8);
   const empty = t => h("div", {class: "empty"}, t);
@@ -369,40 +452,27 @@ function renderOpps() {
 
 // ---------- table ----------
 function renderTable() {
-  let rows = D.stocks.filter(s => set === "all" || (set === "watch" ? s.watch : s.sl20));
+  const hasAct = s => s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).length);
+  let rows = D.stocks.filter(s => set === "all" ? (thin || s.liquid || s.watch) : set === "watch" ? s.watch : set === "sl20" ? s.sl20 : set === "ann" ? s.ann && s.ann.n7 : hasAct(s));
   if (query) rows = rows.filter(s => (s.symbol + " " + s.name).toLowerCase().includes(query));
   const key = s => ({symbol: s.symbol, price: s.price, pct: s.pct, score: sty(s).score ?? -1, label: sty(s).score ?? -1, reason: (sty(s).reasons || [""])[0]})[sortK];
   rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const total = rows.length; rows = rows.slice(0, tableLimit);
   const tb = document.querySelector("#tbl tbody");
+  document.getElementById("more").replaceChildren(total > rows.length ? h("button", {class: "iconbtn", onclick: () => { tableLimit = 9999; renderTable(); }}, `Show all ${total} stocks`) : h("span", {class: "asof"}, `${total} stocks` + (set === "all" && !thin ? ` · ${D.stocks.length - total} thinly traded hidden` : "")));
   tb.replaceChildren(...rows.map(s => {
     const x = sty(s);
     const sb = h("div", {class: "sbar", title: x.score == null ? "" : "Score " + Math.round(x.score)},
       h("b", {style: `width:${x.score || 0}%;background:${scoreColor(x.score)}`}), h("span", {class: "t", style: "left:35%"}), h("span", {class: "t", style: "left:65%"}));
     return h("tr", {tabindex: 0, onclick: () => openDetail(s.symbol), onkeydown: e => { if (e.key === "Enter") openDetail(s.symbol); }},
-      h("td", {}, h("b", {}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, h("div", {style: "font-size:12px;color:var(--text-secondary)"}, s.name)),
+      h("td", {}, h("b", {}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, ...markers(s), h("div", {style: "font-size:12px;color:var(--text-secondary)"}, s.name)),
       h("td", {class: "r num"}, fmt(s.price)),
       h("td", {class: "r num " + sgn(s.change)}, arrow(s.change) + " " + pctTxt(s.pct)),
       h("td", {}, h("div", {style: "display:flex;align-items:center;gap:8px"}, h("span", {class: "num", style: "width:22px;font-weight:650"}, x.score == null ? "–" : Math.round(x.score)), sb)),
       h("td", {}, badge(x.label)),
-      h("td", {style: "color:var(--text-secondary);font-size:12.5px;max-width:360px"}, (x.reasons || [])[0] || "", s.flags.length ? h("div", {class: "flagtxt"}, "⚠ " + s.flags[0]) : null));
+      h("td", {style: "color:var(--text-secondary);font-size:12.5px;max-width:360px"}, (x.reasons || [])[0] || "", s.flags.length ? h("div", {class: "flagtxt"}, flagIcon(s.flags[0]) + s.flags[0]) : null));
   }));
   document.querySelectorAll("#tbl th").forEach(th => th.textContent = th.textContent.replace(/ [↑↓]$/, "") + (th.dataset.k === sortK ? (sortDir > 0 ? " ↑" : " ↓") : ""));
-}
-
-// ---------- sectors (diverging blue/red, grey midpoint) ----------
-function divColor(p, max) {
-  const t = Math.min(1, Math.abs(p) / max);
-  if (Math.abs(p) < 0.05) return "var(--div-mid)";
-  return `color-mix(in oklab, ${p > 0 ? "var(--div-pos)" : "var(--div-neg)"} ${Math.round(18 + t * 72)}%, var(--div-mid))`;
-}
-function renderSectors() {
-  const secs = (D.sectors || []).filter(s => !/ALL SHARE|S&P SL20/i.test(s.name || "")).sort((a, b) => b.percentage - a.percentage);
-  const max = Math.max(1, ...secs.map(s => Math.abs(s.percentage || 0)));
-  document.getElementById("sectors").replaceChildren(...secs.map(s => {
-    const strong = Math.abs(s.percentage) / max > .55;
-    return h("div", {class: "sec", style: `background:${divColor(s.percentage, max)};color:${strong ? "#fff" : "var(--text-primary)"}`, title: `${s.name}: ${pctTxt(s.percentage)}`},
-      h("div", {class: "n"}, s.name), h("div", {class: "p num"}, arrow(s.percentage) + " " + pctTxt(s.percentage)));
-  }));
 }
 
 // ---------- charts ----------
@@ -496,9 +566,20 @@ function volumeChart(host, series, rangeN) {
 
 // ---------- detail drawer ----------
 let detailSym = null, detailRange = 130;
-function openDetail(sym) {
+async function openDetail(sym) {
   detailSym = sym;
-  const st = D.stocks.find(x => x.symbol === sym); if (!st) return;
+  const st0 = D.stocks.find(x => x.symbol === sym); if (!st0) return;
+  let det = DETAIL[sym] || (window.__DETAILS__ || {})[sym];
+  if (!det) {
+    document.getElementById("dTitle").textContent = st0.symbol + " · " + st0.name;
+    document.getElementById("dBody").replaceChildren(h("div", {class: "asof"}, "Loading…"));
+    document.getElementById("drawer").classList.add("open"); document.getElementById("drawerBg").classList.add("open");
+    try { det = await (await fetch("data/stocks/" + encodeURIComponent(sym) + ".json", {cache: "no-store"})).json(); DETAIL[sym] = det; }
+    catch (e) { document.getElementById("dBody").replaceChildren(h("div", {class: "banner"}, "Couldn't load details for " + sym)); return; }
+    if (detailSym !== sym) return;
+  }
+  const st = {...st0, ...det};
+  const byId = annById(), news = (st0.ann ? st0.ann.ids : []).map(id => byId[id]).filter(Boolean);
   document.getElementById("dTitle").textContent = st.symbol + " · " + st.name;
   document.getElementById("dSub").replaceChildren(h("span", {class: "num"}, "LKR " + fmt(st.price) + " "), h("span", {class: "num " + sgn(st.change)}, `${arrow(st.change)} ${fmt(st.change)} (${pctTxt(st.pct)})`),
     st.sl20 ? h("span", {class: "tag"}, "SL20") : null, st.watch ? h("span", {class: "tag"}, "WATCH") : null);
@@ -528,18 +609,21 @@ function openDetail(sym) {
     ["RSI (14)", fmt(ind.rsi, 0)], ["20 / 50 / 200-day avg", [ind.sma20, ind.sma50, ind.sma200].map(v => fmt(v)).join(" / ")],
     ["52-week range", fmt(ind.lo52) + " – " + fmt(ind.hi52)], ["Return 5d / 3m / 12m", [ind.ret5, ind.ret63, ind.ret245].map(pctTxt).join(" / ")],
     ["Annual volatility", ind.vol == null ? "–" : fmt(ind.vol, 0) + "%"], ["Typical daily turnover (20d)", "LKR " + fmtBig(st.avgTurnover20) + (st.liquid ? "" : " · thin")],
+    ["Today: volume / trades", fmt(st.volume, 0) + " shares / " + fmt(st.trades || 0, 0)],
+    ["Today vs normal volume", st.activity && st.activity.volRatio ? fmt(st.activity.volRatio, 1) + "× (time-of-day adjusted)" : "–"],
+    ["Crossings today", st.activity && st.activity.crossingQty ? fmt(st.activity.crossingQty, 0) + " shares (off order book)" : "None"],
     ["Market cap", "LKR " + fmtBig(st.marketCap)], ["History available", ind.bars + " trading days"],
   ].map(([k, v]) => h("tr", {style: "cursor:default"}, h("td", {style: "color:var(--text-secondary)"}, k), h("td", {class: "r num"}, v)))));
   b.replaceChildren(...[
     three,
-    st.flags.length ? h("div", {class: "banner"}, ...st.flags.map(f => h("div", {}, "⚠ " + f))) : null,
+    st.flags.length ? h("div", {class: "banner"}, ...st.flags.map(f => h("div", {}, (/^(Unusual volume|Block trade|Crossing)/.test(f) ? "⚡ " : "⚠ ") + f))) : null,
+    h("div", {class: "sec-title"}, `📢 Announcements (last 45 days)`),
+    news.length ? h("div", {class: "annlist", style: "max-height:none"}, ...news.map((a, i) => annItem(a, i === 0))) : h("div", {class: "asof"}, "No announcements in the last 45 days."),
     h("div", {class: "sec-title"}, "Price"), h("div", {style: "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"}, legend, rangeSeg), pc, vc,
     h("div", {class: "sec-title"}, `Why it scores ${x.score == null ? "–" : Math.round(x.score)} (${STYLE_NAMES[style].toLowerCase()})`),
     h("div", {style: "font-size:12px;color:var(--text-secondary);margin-bottom:4px"}, "Bars right of centre push towards buy, left towards sell. % = factor weight."),
     ...factors,
     h("div", {class: "sec-title"}, "Key numbers"), stats,
-    h("div", {class: "sec-title"}, "Recent announcements"),
-    st.news.length ? h("ul", {class: "clean"}, ...st.news.map(n => h("li", {}, `${n.date} · ${n.category}` + (n.xd ? ` · XD ${n.xd}` : "") + (n.remarks ? ` · ${n.remarks}` : "")))) : h("div", {class: "asof"}, "None in the latest CSE disclosure feed."),
   ].filter(Boolean));
   document.getElementById("drawer").classList.add("open"); document.getElementById("drawerBg").classList.add("open");
   document.getElementById("drawer").setAttribute("aria-hidden", "false");
@@ -579,7 +663,9 @@ document.getElementById("pfForm").addEventListener("submit", e => {
 function setStyle(k) { style = k; LS("cse.style", k); render(); }
 document.querySelectorAll("#styleSeg button").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.style)));
 document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
-document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); renderTable(); });
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); tableLimit = query ? 9999 : 60; renderTable(); });
+document.getElementById("thin").addEventListener("change", e => { thin = e.target.checked; renderTable(); });
+document.querySelectorAll("#annSeg button").forEach(b => b.addEventListener("click", () => { annFilter = b.dataset.ann; annShown = 15; document.querySelectorAll("#annSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderAnnouncements(); }));
 document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; renderTable(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
