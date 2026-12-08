@@ -555,7 +555,10 @@ function newsItem(it, opts = {}) {
     !opts.short && it.desc ? h("div", {class: "ds"}, it.desc) : null);
 }
 function newsRow(s) {
-  const n = s.news, top = (n.ids || []).map(id => NEWS().find(x => x.id === id)).find(Boolean);
+  const n = s.news, sign = Math.sign(n.score);
+  const cands = (n.ids || []).map(id => NEWS().find(x => x.id === id)).filter(Boolean);
+  // headline shown = the most material story pointing the same way as the score
+  const top = cands.slice().sort((a, b) => ((b.dir === sign) * 10 + b.mat) - ((a.dir === sign) * 10 + a.mat))[0];
   const cls = n.score > 0 ? "up" : "down";
   return h("div", {class: "opp-item", style: "grid-template-columns:1fr auto", tabindex: 0, role: "button", onclick: e => { if (e.target.tagName !== "A") openDetail(s.symbol); }},
     h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, " ",
