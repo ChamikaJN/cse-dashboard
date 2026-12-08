@@ -124,7 +124,14 @@ def parse_date(s):
 
 
 def parse_feed(raw, src_id, outlet, lang, weight):
-    root = ET.fromstring(raw)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        # some feeds append stray HTML after the closing tag: cut it off and retry
+        end = max(raw.rfind(b"</rss>"), raw.rfind(b"</feed>"))
+        if end < 0:
+            raise
+        root = ET.fromstring(raw[: end + (6 if raw[end:end + 6] == b"</rss>" else 7)])
     out = []
     atom = "{http://www.w3.org/2005/Atom}"
     for it in root.findall(".//item") or root.findall(f".//{atom}entry"):
@@ -152,6 +159,24 @@ def parse_feed(raw, src_id, outlet, lang, weight):
     return out
 
 
+def tag(it, matchers):
+    """Apply the keyword rules to one item. Returns False if it has no market angle."""
+    text = f"{it['title']}. {it.get('desc', '')}"
+    lang = it["lang"]
+    hits = rules.find_companies(text, matchers)
+    event, d, m = rules.classify(text, lang)
+    macro = rules.macro_matches(text, lang)
+    market = rules.is_market_news(text, lang)
+    if not hits and not macro and not market:
+        return False
+    if not hits:
+        event, d, m = ("Market / economy", 0, 1) if not macro else (macro[0]["label"], 0, macro[0]["mat"])
+    it.update({"stocks": [{"code": h["code"], "via": h["via"], "conf": h["conf"]} for h in hits[:6]],
+               "event": event, "dir": d, "mat": m, "macro": macro, "market": market})
+    it.pop("cluster", None)
+    return True
+
+
 def norm_tokens(t):
     t = re.sub(r"[^\w\s]", " ", t.lower())
     return {w for w in t.split() if len(w) > 2 and w not in {"the", "and", "for", "with", "sri", "lanka", "lankan", "plc", "from", "into", "its", "has", "says"}}
@@ -167,6 +192,7 @@ def main(stocks, profiles, daily=False):
             cache = json.load(f).get("items", [])
     except (FileNotFoundError, json.JSONDecodeError):
         cache = []
+    cache = [i for i in cache if tag(i, matchers)]   # re-apply current rules to stored news
     known = {i["link"] for i in cache}
     known_titles = {(i["lang"], i["title"].lower()) for i in cache}
 
@@ -191,21 +217,10 @@ def main(stocks, profiles, daily=False):
                 it["ts"] = int(now_ms)
             if it["ts"] > now_ms + 3600e3:     # bad future dates
                 it["ts"] = int(now_ms)
-            text = f"{it['title']}. {it['desc']}"
-            hits = rules.find_companies(text, matchers)
-            event, d, m = rules.classify(text, lang)
-            macro = rules.macro_matches(text, lang)
-            market = rules.is_market_news(text, lang)
-            if not hits and not macro and not market:
+            if not tag(it, matchers):
                 continue   # general news with no market angle
-            if not hits:
-                event, d, m = ("Market / economy", 0, 1) if not macro else (macro[0]["label"], 0, macro[0]["mat"])
-            it.update({
-                "id": hashlib.sha1(it["link"].encode()).hexdigest()[:12],
-                "date": dt.datetime.fromtimestamp(it["ts"] / 1000, IST).strftime("%d %b %Y %H:%M"),
-                "stocks": [{"code": h["code"], "via": h["via"], "conf": h["conf"]} for h in hits[:6]],
-                "event": event, "dir": d, "mat": m, "macro": macro, "market": market,
-            })
+            it["id"] = hashlib.sha1(it["link"].encode()).hexdigest()[:12]
+            it["date"] = dt.datetime.fromtimestamp(it["ts"] / 1000, IST).strftime("%d %b %Y %H:%M")
             known.add(it["link"])
             known_titles.add((it["lang"], it["title"].lower()))
             new.append(it)
