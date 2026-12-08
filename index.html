@@ -134,6 +134,10 @@ ul.clean{margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px}
 .btn{font:inherit;font-weight:600;background:var(--text-primary);color:var(--surface-1);border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
 .link{background:none;border:0;color:var(--crit-text);cursor:pointer;font:inherit;font-size:12px}
 footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6}
+.pager{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.pager .iconbtn[disabled]{opacity:.4;cursor:default}
+.pg{min-width:34px;height:32px;border:1px solid var(--line);background:var(--surface-1);color:var(--text-primary);border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.pg.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
 .cnt{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--muted-bg);color:var(--text-secondary);font-size:11.5px;font-weight:700;margin-left:4px}
 .cnt:empty{display:none}
 .legend-help{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12.5px;color:var(--text-secondary);margin:4px 0 12px;padding:10px 12px;background:var(--surface-2);border-radius:10px}
@@ -338,7 +342,8 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
 "use strict";
 const STYLE_NAMES = {short:"Short term", medium:"Medium term", long:"Long term"};
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
-let D = null, style = LS("cse.style") || "medium", set = "all", sortK = "score", sortDir = -1, query = "", thin = false, tableLimit = 60;
+let D = null, style = LS("cse.style") || "medium", set = "all", sortK = "score", sortDir = -1, query = "", thin = false, page = 0;
+const PAGE = 25;
 const DETAIL = {};
 
 // ---------- helpers ----------
@@ -346,7 +351,7 @@ function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k === "class") el.className = v; else if (k === "style") el.style.cssText = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (v != null) el.setAttribute(k, v);
   }
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
   return el;
@@ -494,13 +499,29 @@ function renderOpps() {
 // ---------- table ----------
 function renderTable() {
   const hasAct = s => s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).length);
-  let rows = D.stocks.filter(s => set === "all" ? (thin || s.liquid || s.watch) : set === "watch" ? s.watch : set === "sl20" ? s.sl20 : set === "ann" ? s.ann && s.ann.n7 : hasAct(s));
+  let rows = D.stocks.filter(s => set === "all" ? true : set === "watch" ? s.watch : set === "sl20" ? s.sl20 : set === "ann" ? s.ann && s.ann.n7 : hasAct(s));
   if (query) rows = rows.filter(s => (s.symbol + " " + s.name).toLowerCase().includes(query));
+  let hiddenThin = 0;
+  if (set === "all" && !thin) { const before = rows.length; rows = rows.filter(s => s.liquid || s.watch); hiddenThin = before - rows.length; }
   const key = s => ({symbol: s.symbol, price: s.price, pct: s.pct, score: sty(s).score ?? -1, label: sty(s).score ?? -1, reason: (sty(s).reasons || [""])[0]})[sortK];
   rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
-  const total = rows.length; rows = rows.slice(0, tableLimit);
+  const total = rows.length, pages = Math.max(1, Math.ceil(total / PAGE));
+  page = Math.min(page, pages - 1);
+  const from = page * PAGE;
+  rows = rows.slice(from, from + PAGE);
   const tb = document.querySelector("#tbl tbody");
-  document.getElementById("more").replaceChildren(total > rows.length ? h("button", {class: "iconbtn", onclick: () => { tableLimit = 9999; renderTable(); }}, `Show all ${total} stocks`) : h("span", {class: "asof"}, `${total} stocks` + (set === "all" && !thin ? ` · ${D.stocks.length - total} thinly traded hidden` : "")));
+  const go = p => { page = p; renderTable(); document.getElementById("tbl").scrollIntoView({block: "start", behavior: "smooth"}); };
+  const nums = [];
+  for (let i = 0; i < pages; i++) {
+    if (pages > 7 && i > 0 && i < pages - 1 && Math.abs(i - page) > 1) { if (nums[nums.length - 1] !== "…") nums.push("…"); continue; }
+    nums.push(i);
+  }
+  document.getElementById("more").replaceChildren(
+    h("div", {class: "pager"},
+      h("button", {class: "iconbtn", disabled: page === 0 ? "" : null, onclick: () => go(page - 1)}, "← Previous"),
+      ...nums.map(i => i === "…" ? h("span", {class: "asof"}, "…") : h("button", {class: "pg" + (i === page ? " on" : ""), "aria-current": i === page ? "page" : "false", onclick: () => go(i)}, i + 1)),
+      h("button", {class: "iconbtn", disabled: page >= pages - 1 ? "" : null, onclick: () => go(page + 1)}, "Next →")),
+    h("div", {class: "asof", style: "margin-top:6px"}, total ? `Showing ${from + 1}–${from + rows.length} of ${total} stocks` + (hiddenThin ? ` · ${hiddenThin} thinly traded hidden` : "") : "No stocks match" + (hiddenThin ? ` (${hiddenThin} thinly traded hidden)` : "")));
   tb.replaceChildren(...rows.map(s => {
     const x = sty(s);
     const sb = h("div", {class: "sbar", title: x.score == null ? "" : "Score " + Math.round(x.score)},
@@ -701,16 +722,16 @@ document.getElementById("pfForm").addEventListener("submit", e => {
 });
 
 // ---------- wiring ----------
-function setStyle(k) { style = k; LS("cse.style", k); render(); }
+function setStyle(k) { style = k; page = 0; LS("cse.style", k); render(); }
 document.querySelectorAll("#styleSeg button").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.style)));
-document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
-document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); tableLimit = query ? 9999 : 60; renderTable(); });
+document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; page = 0; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); page = 0; renderTable(); });
 document.getElementById("annQ").addEventListener("input", e => { annQ = e.target.value.toLowerCase(); renderAnnouncements(); });
 document.querySelectorAll("#actSeg button").forEach(b => b.addEventListener("click", () => { actFilter = b.dataset.act; document.querySelectorAll("#actSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderActivity(); }));
 document.getElementById("actThin").addEventListener("change", e => { actThin = e.target.checked; renderActivity(); });
-document.getElementById("thin").addEventListener("change", e => { thin = e.target.checked; renderTable(); });
+document.getElementById("thin").addEventListener("change", e => { thin = e.target.checked; page = 0; renderTable(); });
 document.querySelectorAll("#annSeg button").forEach(b => b.addEventListener("click", () => { annFilter = b.dataset.ann; annShown = 25; document.querySelectorAll("#annSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderAnnouncements(); }));
-document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; renderTable(); }));
+document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; page = 0; renderTable(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
   ["today", "activity", "news", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
