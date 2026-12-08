@@ -92,43 +92,34 @@ def parse_feed(raw):
     return {"kind": "xml-other", "root": root.tag}
 
 
+CANDIDATES = [
+ "https://www.ft.lk/rss/", "https://www.ft.lk/rss/business/34", "https://www.ft.lk/rss/top-story/26", "https://www.ft.lk/rss/news/3",
+ "https://www.ft.lk/rss/financial-services/42", "https://www.ft.lk/rss/front-page/44", "https://www.ft.lk/rss/sectors/20",
+ "https://www.dailymirror.lk/rss/business-news/273", "https://www.dailymirror.lk/rss/business/215", "https://www.dailymirror.lk/rss/breaking_news/108",
+ "https://www.lankadeepa.lk/rss/business/9", "https://www.lankadeepa.lk/rss/latest_news/1",
+ "https://www.tamilmirror.lk/rss/business-analysis/145", "https://www.tamilmirror.lk/rss/news/175",
+ "https://www.ada.lk/rss", "https://www.ada.lk/rss/latest_news/1", "https://www.deshaya.lk/rss",
+ "https://www.divaina.lk/feed", "https://www.sundaytimes.lk/261206/business-times/feed/business_times.xml",
+]
+LISTPAGES = ["https://www.ft.lk/rss", "https://www.dailymirror.lk/rss", "https://www.ada.lk/rss", "https://www.tamilmirror.lk/rss"]
+
+
 def main():
     res = {}
-    for key, (lang, base, paths) in {k: SITES[k] for k in ("dailyft", "dailymirror", "lankadeepa", "tamilmirror")}.items():
-        r = {"lang": lang, "base": base, "tries": []}
-        # discover <link rel=alternate type=rss> from the homepage
+    for u in LISTPAGES:
         try:
-            st, ct, final, body = get(base)
-            html = body.decode("utf-8", "ignore")
-            r["home"] = [st, ct[:40], final]
-            alt = re.findall(r'<link[^>]+type=["\']application/(?:rss|atom)\+xml["\'][^>]*>', html, re.I)
-            hrefs = [re.search(r'href=["\']([^"\']+)', a).group(1) for a in alt if re.search(r'href=["\']([^"\']+)', a)]
-            r["discovered"] = hrefs[:5]
-            paths = list(dict.fromkeys([h if h.startswith("http") else base + h for h in hrefs] + [base + p for p in paths]))
+            st, ct, final, body = get(u)
+            res["list:" + u] = sorted(set(re.findall(r'href=["\']([^"\']*/rss/[^"\']+)["\']', body.decode("utf-8", "ignore"))))[:80]
         except Exception as e:
-            r["home"] = ["ERR", str(e)[:120]]
-            paths = [base + p for p in paths]
-        for url in paths[:7]:
-            try:
-                st, ct, final, body = get(url)
-                f = parse_feed(body)
-                links = re.findall(r'href=["\']([^"\']*(?:rss|feed|xml)[^"\']*)["\']', body.decode("utf-8", "ignore"), re.I)[:15] if not f else []
-                r["tries"].append({"url": url, "status": st, "ct": ct[:40], "final": final, "feed": f, "links": links})
-                if f and f.get("items"):
-                    break
-            except Exception as e:
-                r["tries"].append({"url": url, "err": str(e)[:120]})
-        res[key] = r
-    for key, url in GNEWS.items():
+            res["list:" + u] = str(e)[:100]
+    for u in CANDIDATES:
         try:
-            st, ct, final, body = get(url)
-            res[key] = {"url": url, "status": st, "feed": parse_feed(body)}
+            st, ct, final, body = get(u)
+            res[u] = {"status": st, "ct": ct[:40], "feed": parse_feed(body)}
         except Exception as e:
-            res[key] = {"url": url, "err": str(e)[:120]}
+            res[u] = {"err": str(e)[:100]}
     os.makedirs("probe", exist_ok=True)
     json.dump(res, open("probe/results.json", "w"), ensure_ascii=False, indent=1)
-    ok = [k for k, v in res.items() if any((t.get("feed") or {}).get("items") for t in v.get("tries", [])) or (v.get("feed") or {}).get("items")]
-    print(len(ok), "sources with items:", ok)
 
 
 if __name__ == "__main__":
