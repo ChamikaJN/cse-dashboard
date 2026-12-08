@@ -18,6 +18,8 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import cse_api as api  # noqa: E402
 import announcements as ann_mod  # noqa: E402
+import profiles as prof_mod  # noqa: E402
+import news as news_mod  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -154,6 +156,20 @@ def main():
             "tradedToday": traded_today, "sl20": sym in sl20_syms, "watch": sym in watch,
             "bars": n,
         })
+
+    # Company profiles (sector, website, chairman/CEO) - refreshed weekly
+    try:
+        profs = prof_mod.update([s["symbol"] for s in stocks])
+    except Exception as e:
+        print("profiles failed:", e)
+        profs = {}
+    for st in stocks:
+        st["sector"] = (profs.get(st["symbol"].split(".")[0]) or {}).get("sector")
+    # News from newspapers and news sites (keyword rules)
+    try:
+        news_mod.main(stocks, profs, daily=full_refresh or not os.path.exists(os.path.join(DATA, "news.json")))
+    except Exception as e:
+        print("news failed:", e)
 
     traded = [t for t in trades if t.get("sharevolume")]
     adv = sum(1 for t in traded if (t.get("change") or 0) > 0)

@@ -62,6 +62,7 @@ def main():
 
     if sent is None:  # first run: remember the state, don't flood you with alerts
         now["_ann"] = [a["id"] for a in load(os.path.join(DATA, "latest.json"), {}).get("announcements", [])]
+        now["_news"] = [n["cluster"] for n in load(os.path.join(DATA, "latest.json"), {}).get("news", [])]
         json.dump(now, open(sent_path, "w"))
         print("First run: baseline saved, no alerts sent.")
         return
@@ -106,6 +107,21 @@ def main():
             pdf = (a.get("docs") or [{}])[0].get("url", "")
             lines.append(f"📢 {', '.join(a['symbols'])}: {a['category'].title()} ({a['date']})"
                          + (f"\n   {a['remarks']}" if a.get("remarks") else "") + (f"\n   {pdf}" if pdf else ""))
+    # Material or directional news about watchlist companies (each story once)
+    news = load(os.path.join(DATA, "latest.json"), {}).get("news", [])
+    if "_news" not in sent:
+        sent["_news"] = [n["cluster"] for n in news]
+    seen_news = set(sent.get("_news", []))
+    watch_codes = {w.split(".")[0] for w in watch}
+    if acfg.get("on_watchlist_news", True):
+        for n in news:
+            codes = {s["code"] for s in n.get("stocks", [])} & watch_codes
+            if not codes or n["cluster"] in seen_news or (n["dir"] == 0 and n["mat"] < 2):
+                continue
+            icon = "🟢" if n["dir"] > 0 else "🔴" if n["dir"] < 0 else "📰"
+            lines.append(f"{icon} {', '.join(sorted(codes))} in the news ({n['outlet']}): {n['event']}\n   {n['title']}\n   {n['link']}")
+            seen_news.add(n["cluster"])
+    now["_news"] = sorted(seen_news | {n["cluster"] for n in news})[-1500:]
     now["_act"] = sorted(seen_act)[-200:]
     now["_ann"] = sorted(seen_ann | {a["id"] for a in anns})[-1000:]
 

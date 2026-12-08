@@ -140,6 +140,39 @@ def fake_api():
     cse_api.announcement_detail = lambda i: details.get(int(i), {})
     cse_api.financial_reports = lambda: [{"id": 54009, "name": "HEMAS HOLDINGS PLC", "symbol": "HHL", "fileText": "Interim Financial Statements - Q2 2026/27",
                                           "path": "cmt/upload_report_file/325_1796613452277.pdf", "uploadedDate": "07 Dec 2026 08:47:32 AM"}]
+    # --- news feeds (one English, one Sinhala, one Tamil, one Google News) ---
+    import email.utils as eu
+    def rss(items, gn=False):
+        out = "".join(f"<item><title>{t}{' - ' + src if gn else ''}</title><link>https://example.lk/{abs(hash(t))}</link><pubDate>{eu.format_datetime(now - dt.timedelta(hours=h))}</pubDate><description>{d}</description>{'<source url=\"https://x\">' + src + '</source>' if gn else ''}</item>"
+                      for t, d, h, src in items)
+        return f"<?xml version='1.0' encoding='UTF-8'?><rss><channel>{out}</channel></rss>".encode()
+    feeds = {
+        "ft.lk/rss/business": rss([("Sampath Bank seeks shareholder approval for rights issue", "Sampath plans to raise Rs 10bn.", 3, ""),
+                                   ("Commercial Bank net profit up 32% in nine months", "ComBank posts strong results.", 20, ""),
+                                   ("John Keells Consumer Foods wins 34 accolades", "", 30, ""),
+                                   ("Fitch downgrades LOLC Holdings to A-(lka)", "Rating action on LOLC.", 5, "")]),
+        "dailymirror.lk/rss/business/215": rss([("Central Bank cuts policy rates by 50 basis points", "Monetary Board eases policy.", 6, ""),
+                                                ("Hayleys to expand supermarket chain across island", "", 8, ""),
+                                                ("Tourist arrivals cross 2 million, a record", "", 26, "")]),
+        "lankadeepa.lk/rss/business": rss([("හැටන් නැෂනල් බැංකුවේ ලාභය සියයට 30කින් ඉහළට", "", 4, ""),
+                                           ("රුපියල ඩොලරයට සාපේක්ෂව අවප්‍රමාණය වේ", "", 9, "")]),
+        "tamilmirror.lk/rss/business": rss([("டயலொக் நிறுவனத்தின் இலாபம் அதிகரிப்பு", "", 2, "")]),
+        "site%3Aeconomynext.com": rss([("Sri Lanka's Commercial Bank net profit up 32% in nine months", "", 19, "EconomyNext"),
+                                       ("Sampath Bank to raise capital via rights issue", "", 4, "EconomyNext")], gn=True),
+    }
+    import news as news_mod
+    def fake_fetch(url):
+        for k, v in feeds.items():
+            if k in url:
+                return v
+        return rss([])
+    news_mod.fetch = fake_fetch
+    news_mod.time.sleep = lambda s: None
+    sectors = {"COMB": "Banks", "SAMP": "Banks", "HNB": "Banks", "NDB": "Banks", "SEYB": "Banks", "DFCC": "Banks", "NTB": "Banks",
+               "HAYL": "Capital Goods", "JKH": "Capital Goods", "DIAL": "Telecommunication Services", "LOLC": "Diversified Financials", "CFIN": "Diversified Financials"}
+    cse_api.post = lambda ep, data=None: {"reqComSumInfo": [{"name": "X", "sector": sectors.get(data["symbol"].split(".")[0], "Capital Goods"), "web": None}],
+                                          "topPosts": [{"firstName": "M.", "lastName": "Pandithage", "designationOther": "Chairman"}] if data["symbol"].startswith("HAYL") else []}
+
     import collect, announcements as am
     am.dt = dt
     collect.dt = type("D", (), {"datetime": type("X", (dt.datetime,), {"now": staticmethod(lambda tz=None: now)}),

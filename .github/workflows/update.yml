@@ -8,7 +8,7 @@ on:
   workflow_dispatch: {}        # "Run workflow" button for a manual refresh
   push:                        # republish when the page, scripts or watchlist change
     branches: [main]
-    paths: ["index.html", "config.json", "scripts/**", ".github/workflows/**"]
+    paths: ["index.html", "config.json", "config/**", "scripts/**", ".github/workflows/update.yml"]
 
 permissions:
   contents: write   # save price history back to the repo
@@ -57,7 +57,7 @@ jobs:
         run: |
           git config user.name "cse-dashboard-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/history data/market_history.json data/signals_sent.json data/announcements.json
+          git add data/history data/market_history.json data/signals_sent.json data/announcements.json data/news.json data/profiles.json
           git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Colombo date '+%Y-%m-%d %H:%M')"
           git pull --rebase --quiet || true
           git push

@@ -138,6 +138,16 @@ footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6
 .pager .iconbtn[disabled]{opacity:.4;cursor:default}
 .pg{min-width:34px;height:32px;border:1px solid var(--line);background:var(--surface-1);color:var(--text-primary);border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 .pg.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.nw{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-1)}
+.nw .meta{font-size:12px;color:var(--text-secondary);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nw a.t{display:block;font-weight:600;color:var(--text-primary);text-decoration:none;margin:3px 0 2px;line-height:1.35}
+.nw a.t:hover{text-decoration:underline}
+.nw .ds{font-size:12.5px;color:var(--text-secondary)}
+.ev{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.ev.p{background:var(--good-bg);color:var(--good-text)} .ev.n{background:var(--crit-bg);color:var(--crit-text)} .ev.z{background:var(--muted-bg);color:var(--text-secondary)}
+.lang{font-size:10.5px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--text-secondary)}
+.mat{letter-spacing:1px;color:var(--text-tertiary);font-size:10px}
+.gchip{font-size:11.5px;font-weight:650;border-radius:5px;padding:1px 6px;margin-right:4px}
 .cnt{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--muted-bg);color:var(--text-secondary);font-size:11.5px;font-weight:700;margin-left:4px}
 .cnt:empty{display:none}
 .legend-help{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12.5px;color:var(--text-secondary);margin:4px 0 12px;padding:10px 12px;background:var(--surface-2);border-radius:10px}
@@ -184,6 +194,7 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
     <button role="tab" data-tab="today" aria-selected="true">Today</button>
     <button role="tab" data-tab="activity" aria-selected="false">⚡ Unusual trading <span class="cnt" id="cntAct"></span></button>
     <button role="tab" data-tab="news" aria-selected="false">📢 Announcements <span class="cnt" id="cntAnn"></span></button>
+    <button role="tab" data-tab="press" aria-selected="false">📰 News <span class="cnt" id="cntNews"></span></button>
     <button role="tab" data-tab="portfolio" aria-selected="false">My portfolio</button>
     <button role="tab" data-tab="help" aria-selected="false">How signals work</button>
   </nav>
@@ -207,7 +218,7 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
 
     <div class="card" style="margin-top:14px">
       <h2>All stocks</h2>
-      <p class="sub" id="allSub">Click any row for the full breakdown. 📢 = announcement in the last 7 days · ⚡ = unusual trading today (details in their own tabs).</p>
+      <p class="sub" id="allSub">Click any row for the full breakdown. 📢 = announcement in the last 7 days · ⚡ = unusual trading today · 📰 = in the news (details in their own tabs).</p>
       <div class="filters">
         <input type="search" id="q" placeholder="Search symbol or name" aria-label="Search">
         <div class="seg" id="setSeg">
@@ -216,6 +227,7 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
           <button data-set="watch" aria-pressed="false">Watchlist</button>
           <button data-set="ann" aria-pressed="false">📢 Announced</button>
           <button data-set="act" aria-pressed="false">⚡ Unusual</button>
+          <button data-set="press" aria-pressed="false">📰 In the news</button>
         </div>
         <label style="font-size:13px;color:var(--text-secondary);display:flex;gap:6px;align-items:center"><input type="checkbox" id="thin"> Include thinly traded</label>
       </div>
@@ -277,6 +289,45 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
     </div>
   </section>
 
+  <!-- NEWS -->
+  <section id="tab-press" class="hidden">
+    <div class="card">
+      <h2>📰 News and the market</h2>
+      <p class="sub">Stocks in the news, checked against how the price and volume reacted. Read with care: news is matched by keywords, so check the article before acting.</p>
+      <div class="grid two" style="margin-top:0">
+        <div><div class="sec-title" style="margin-top:0">▲ Positive news</div><div class="opp" id="nwUp"></div></div>
+        <div><div class="sec-title" style="margin-top:0">▼ Negative news</div><div class="opp" id="nwDown"></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>🏛 Economy and sectors</h2>
+      <p class="sub">Interest rates, the rupee, tourism, tea prices, fuel and power tariffs, taxes and IMF news, with the sectors usually affected.</p>
+      <div class="opp" id="nwMacro"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>All business news</h2>
+      <p class="sub" id="nwSrc">English, Sinhala and Tamil sources. Headlines link to the original article.</p>
+      <div class="filters">
+        <input type="search" id="nwQ" placeholder="Search headline or stock" aria-label="Search news">
+        <div class="seg" id="nwSeg">
+          <button data-nw="all" aria-pressed="true">All</button>
+          <button data-nw="company" aria-pressed="false">Company news</button>
+          <button data-nw="watch" aria-pressed="false">My watchlist</button>
+          <button data-nw="pos" aria-pressed="false">▲ Positive</button>
+          <button data-nw="neg" aria-pressed="false">▼ Negative</button>
+        </div>
+        <div class="seg" id="nwLang">
+          <button data-lang="all" aria-pressed="true">All languages</button>
+          <button data-lang="en" aria-pressed="false">English</button>
+          <button data-lang="si" aria-pressed="false">සිංහල</button>
+          <button data-lang="ta" aria-pressed="false">தமிழ்</button>
+        </div>
+      </div>
+      <div class="opp" id="nwList"></div>
+      <div id="nwMore" style="text-align:center;margin-top:10px"></div>
+    </div>
+  </section>
+
   <!-- PORTFOLIO -->
   <section id="tab-portfolio" class="hidden">
     <div class="card">
@@ -320,6 +371,9 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
       <p><b>Crossing:</b> a negotiated deal between two parties, done off the order book. It's shown for information but never counted in the volume signal, because the price was agreed privately.</p>
       <h3>Announcements (📢)</h3>
       <p>CSE company disclosures from the last 45 days are linked to each stock. Open one to read its key details and the official PDF. Price-moving types (dividends, rights issues, results, director dealings, trading halts, offers) are also flagged on the stock.</p>
+      <h3>News (📰)</h3>
+      <p>Business news from English, Sinhala and Tamil newspapers and news sites is read every hour. Each headline is matched to companies by name (including brands, e.g. Keells Super → JKH, and Sinhala/Tamil spellings), then tagged by keyword rules: event type (results, dividend, acquisition, rating change, legal…), direction (▲ positive, ▼ negative, ● neutral) and materiality (●●● high to ●○○ low). Economy news (interest rates, rupee, tourism, tea, fuel, power, taxes, IMF) is mapped to the sectors it usually affects.</p>
+      <p>The News score adds these up, with older news fading. It is then checked against the market: "news and market agree" is the strongest case. "Positive news, price not reacting" may mean the news was already priced in. Keyword rules can misread a headline, so open the article before acting.</p>
       <h3>Limits</h3>
       <p>Signals are a screening tool built only from price, volume and public announcements. They are not predictions and not financial advice. Check company results and news before acting.</p>
     </div>
@@ -393,7 +447,7 @@ function render() {
   if (D.sample) { const b = document.getElementById("banner"); b.textContent = D.sample; b.classList.remove("hidden"); }
   document.querySelectorAll("#styleSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.style === style));
   const dl = document.getElementById("symList"); dl.replaceChildren(...D.stocks.map(s => h("option", {value: s.symbol}, s.name)));
-  renderPulse(); renderOpps(); renderActivity(); renderAnnouncements(); renderTable(); renderPortfolio();
+  renderPulse(); renderOpps(); renderActivity(); renderAnnouncements(); renderNews(); renderTable(); renderPortfolio();
 }
 
 // ---------- pulse ----------
@@ -425,6 +479,7 @@ function markers(s) {
   const out = [];
   if (s.ann && s.ann.n7) out.push(h("span", {class: "mk", title: s.ann.n7 + " announcement(s) in the last 7 days"}, "📢"));
   if (s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).length)) out.push(h("span", {class: "mk", title: "Unusual trading today"}, "⚡"));
+  if (s.news && s.news.n7) out.push(h("span", {class: "mk", title: `In the news: ${s.news.label}`}, "📰"));
   return out;
 }
 function annItem(a, open) {
@@ -477,6 +532,78 @@ function renderActivity() {
     ...(hiddenThin ? [h("div", {class: "asof", style: "text-align:center"}, `${hiddenThin} thinly traded stock(s) hidden. Tick "Include thinly traded" to see them.`)] : []));
 }
 
+// ---------- news ----------
+const NEWS = () => D.news || [];
+const LANGTXT = {en: "EN", si: "සිං", ta: "தமி"};
+const GROUPS = () => D.newsGroups || {};
+let nwFilter = "all", nwLangF = "all", nwQ = "", nwPage = 0;
+function evTag(it) {
+  const c = it.dir > 0 ? "p" : it.dir < 0 ? "n" : "z";
+  return h("span", {class: "ev " + c}, (it.dir > 0 ? "▲ " : it.dir < 0 ? "▼ " : "") + it.event);
+}
+function newsItem(it, opts = {}) {
+  const chips = (it.stocks || []).flatMap(s => (s.symbols.length ? [s.symbols[0]] : []).map(sym =>
+    h("span", {class: "symchip", role: "button", tabindex: 0, title: "matched: " + s.via, onclick: () => openDetail(sym)}, sym.replace(".N0000", ""))));
+  const macro = (it.macro || []).map(m => h("span", {}, ...Object.entries(m.effects).filter(([g, d]) => d).map(([g, d]) =>
+    h("span", {class: "gchip ev " + (d > 0 ? "p" : "n")}, (d > 0 ? "▲ " : "▼ ") + (GROUPS()[g] || g)))));
+  const more = (it.outlets || []).length > 1 ? ` · also in ${it.outlets.filter(o => o !== it.outlet).slice(0, 3).join(", ")}` : "";
+  return h("div", {class: "nw"},
+    h("div", {class: "meta"}, h("span", {class: "lang"}, LANGTXT[it.lang] || it.lang), h("span", {}, it.date), h("span", {}, "· " + it.outlet + more), evTag(it),
+      h("span", {class: "mat", title: "Materiality"}, "●".repeat(it.mat || 1) + "○".repeat(3 - (it.mat || 1)))),
+    h("a", {class: "t", href: it.link, target: "_blank", rel: "noopener"}, it.title),
+    (chips.length || macro.length) ? h("div", {style: "margin-top:4px"}, ...chips, ...macro) : null,
+    !opts.short && it.desc ? h("div", {class: "ds"}, it.desc) : null);
+}
+function newsRow(s) {
+  const n = s.news, top = (n.ids || []).map(id => NEWS().find(x => x.id === id)).find(Boolean);
+  const cls = n.score > 0 ? "up" : "down";
+  return h("div", {class: "opp-item", style: "grid-template-columns:1fr auto", tabindex: 0, role: "button", onclick: e => { if (e.target.tagName !== "A") openDetail(s.symbol); }},
+    h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, " ",
+        h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`)),
+      h("div", {class: "why", style: "color:var(--text-primary)"}, (n.conf && n.conf.startsWith("agree") ? "✔ " : "• ") + (n.confText || "")),
+      top ? h("a", {href: top.link, target: "_blank", rel: "noopener", class: "why", style: "display:block;color:var(--accent)"}, "📰 " + top.title) : null),
+    h("div", {style: "text-align:right"}, h("div", {class: "num " + cls, style: "font-weight:700"}, (n.score > 0 ? "+" : "") + fmt(n.score, 1)), h("div", {class: "asof"}, n.label)));
+}
+const CONF_ORDER = {agree_up: 0, mild_up: 1, lag_up: 2, agree_down: 0, mild_down: 1, hold_down: 2};
+function renderNews() {
+  const recent24 = NEWS().filter(i => Date.now() - i.ts <= 864e5 && (i.stocks.length || i.macro.length)).length;
+  document.getElementById("cntNews").textContent = recent24 || "";
+  const oneEach = new Set();   // voting (.N) and non-voting (.X) shares share the same news: show the company once
+  const inNews = D.stocks.filter(s => s.news && s.news.conf && s.news.conf !== "unexplained" && (s.liquid || s.watch))
+    .sort((a, b) => (b.symbol.includes(".N") - a.symbol.includes(".N")) || b.turnover - a.turnover)
+    .filter(s => { const c = s.symbol.split(".")[0]; return !oneEach.has(c) && oneEach.add(c); });
+  const up = inNews.filter(s => s.news.score > 0).sort((a, b) => CONF_ORDER[a.news.conf] - CONF_ORDER[b.news.conf] || b.news.score - a.news.score).slice(0, 10);
+  const dn = inNews.filter(s => s.news.score < 0).sort((a, b) => CONF_ORDER[a.news.conf] - CONF_ORDER[b.news.conf] || a.news.score - b.news.score).slice(0, 10);
+  const empty = t => [h("div", {class: "empty"}, t)];
+  document.getElementById("nwUp").replaceChildren(...(up.length ? up.map(newsRow) : empty("No positive company news in the last few days.")));
+  document.getElementById("nwDown").replaceChildren(...(dn.length ? dn.map(newsRow) : empty("No negative company news in the last few days.")));
+  const seen = new Set();
+  const macro = NEWS().filter(i => i.macro && i.macro.length && Date.now() - i.ts <= 7 * 864e5).filter(i => !seen.has(i.cluster) && seen.add(i.cluster)).slice(0, 8);
+  document.getElementById("nwMacro").replaceChildren(...(macro.length ? macro.map(i => newsItem(i, {short: true})) : empty("No economy-wide news picked up this week.")));
+  renderNewsList();
+  const src = D.newsSources || {}, ok = Object.values(src).filter(v => typeof v === "number").length;
+  document.getElementById("nwSrc").textContent = `English, Sinhala and Tamil: ${ok} of ${Object.keys(src).length} feeds read in the last update. Headlines link to the original article. Same story from several outlets is grouped.`;
+}
+function renderNewsList() {
+  const watch = new Set(D.stocks.filter(s => s.watch).map(s => s.symbol.split(".")[0]));
+  const seen = new Set();
+  let list = NEWS().filter(i => !seen.has(i.cluster) && seen.add(i.cluster));
+  if (nwLangF !== "all") list = list.filter(i => i.lang === nwLangF);
+  if (nwFilter === "company") list = list.filter(i => i.stocks.length);
+  if (nwFilter === "watch") list = list.filter(i => i.stocks.some(s => watch.has(s.code)));
+  if (nwFilter === "pos") list = list.filter(i => i.dir > 0 || (i.macro || []).some(m => Object.values(m.effects).some(v => v > 0)));
+  if (nwFilter === "neg") list = list.filter(i => i.dir < 0 || (i.macro || []).some(m => Object.values(m.effects).some(v => v < 0)));
+  if (nwQ) list = list.filter(i => (i.title + " " + i.stocks.map(s => s.code + " " + s.via).join(" ")).toLowerCase().includes(nwQ));
+  const pages = Math.max(1, Math.ceil(list.length / PAGE)); nwPage = Math.min(nwPage, pages - 1);
+  const rows = list.slice(nwPage * PAGE, nwPage * PAGE + PAGE);
+  document.getElementById("nwList").replaceChildren(...(rows.length ? rows.map(i => newsItem(i)) : [h("div", {class: "empty"}, "No news in this view.")]));
+  const go = p => { nwPage = p; renderNewsList(); document.getElementById("nwList").scrollIntoView({block: "start", behavior: "smooth"}); };
+  document.getElementById("nwMore").replaceChildren(pages > 1 ? h("div", {class: "pager"},
+      h("button", {class: "iconbtn", disabled: nwPage === 0 ? "" : null, onclick: () => go(nwPage - 1)}, "← Previous"),
+      h("span", {class: "asof"}, `Page ${nwPage + 1} of ${pages}`),
+      h("button", {class: "iconbtn", disabled: nwPage >= pages - 1 ? "" : null, onclick: () => go(nwPage + 1)}, "Next →")) : h("span", {class: "asof"}, `${list.length} stories`));
+}
+
 // ---------- opportunities ----------
 function oppItem(s) {
   const x = sty(s);
@@ -499,7 +626,7 @@ function renderOpps() {
 // ---------- table ----------
 function renderTable() {
   const hasAct = s => s.activity && (s.activity.spike || s.activity.crossingQty || (s.activity.blocks || []).length);
-  let rows = D.stocks.filter(s => set === "all" ? true : set === "watch" ? s.watch : set === "sl20" ? s.sl20 : set === "ann" ? s.ann && s.ann.n7 : hasAct(s));
+  let rows = D.stocks.filter(s => set === "all" ? true : set === "watch" ? s.watch : set === "sl20" ? s.sl20 : set === "ann" ? s.ann && s.ann.n7 : set === "press" ? s.news && s.news.n7 : hasAct(s));
   if (query) rows = rows.filter(s => (s.symbol + " " + s.name).toLowerCase().includes(query));
   let hiddenThin = 0;
   if (set === "all" && !thin) { const before = rows.length; rows = rows.filter(s => s.liquid || s.watch); hiddenThin = before - rows.length; }
@@ -681,6 +808,13 @@ async function openDetail(sym) {
     st.flags.length ? h("div", {class: "banner"}, ...st.flags.map(f => h("div", {}, (/^(Unusual volume|Block trade|Crossing)/.test(f) ? "⚡ " : "⚠ ") + f))) : null,
     h("div", {class: "sec-title"}, `📢 Announcements (last 45 days)`),
     news.length ? h("div", {class: "annlist", style: "max-height:none"}, ...news.map((a, i) => annItem(a, i === 0))) : h("div", {class: "asof"}, "No announcements in the last 45 days."),
+    h("div", {class: "sec-title"}, `📰 News (last 10 days)${st0.news && st0.news.n7 ? " · " + st0.news.label : ""}`),
+    st0.news && st0.news.confText ? h("div", {class: "banner", style: "background:var(--surface-2);color:var(--text-primary)"}, st0.news.confText) : null,
+    (() => { const byN = Object.fromEntries(NEWS().map(i => [i.id, i])); const d = (st0.news ? st0.news.ids : []).map(id => byN[id]).filter(Boolean);
+      const m = (st0.news ? st0.news.macroIds : []).map(id => byN[id]).filter(Boolean);
+      return d.length || m.length ? h("div", {class: "opp"}, ...d.map(i => newsItem(i, {short: true})),
+        ...(m.length ? [h("div", {class: "asof", style: "margin-top:6px"}, "Economy and sector news that may affect it (" + (st0.news.groups || []).map(g => GROUPS()[g] || g).join(", ") + "):"), ...m.map(i => newsItem(i, {short: true}))] : []))
+        : h("div", {class: "asof"}, "No news picked up for this company recently."); })(),
     h("div", {class: "sec-title"}, "Price"), h("div", {style: "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"}, legend, rangeSeg), pc, vc,
     h("div", {class: "sec-title"}, `Why it scores ${x.score == null ? "–" : Math.round(x.score)} (${STYLE_NAMES[style].toLowerCase()})`),
     h("div", {style: "font-size:12px;color:var(--text-secondary);margin-bottom:4px"}, "Bars right of centre push towards buy, left towards sell. % = factor weight."),
@@ -726,6 +860,9 @@ function setStyle(k) { style = k; page = 0; LS("cse.style", k); render(); }
 document.querySelectorAll("#styleSeg button").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.style)));
 document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; page = 0; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
 document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); page = 0; renderTable(); });
+document.getElementById("nwQ").addEventListener("input", e => { nwQ = e.target.value.toLowerCase(); nwPage = 0; renderNewsList(); });
+document.querySelectorAll("#nwSeg button").forEach(b => b.addEventListener("click", () => { nwFilter = b.dataset.nw; nwPage = 0; document.querySelectorAll("#nwSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderNewsList(); }));
+document.querySelectorAll("#nwLang button").forEach(b => b.addEventListener("click", () => { nwLangF = b.dataset.lang; nwPage = 0; document.querySelectorAll("#nwLang button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderNewsList(); }));
 document.getElementById("annQ").addEventListener("input", e => { annQ = e.target.value.toLowerCase(); renderAnnouncements(); });
 document.querySelectorAll("#actSeg button").forEach(b => b.addEventListener("click", () => { actFilter = b.dataset.act; document.querySelectorAll("#actSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderActivity(); }));
 document.getElementById("actThin").addEventListener("change", e => { actThin = e.target.checked; renderActivity(); });
@@ -734,7 +871,7 @@ document.querySelectorAll("#annSeg button").forEach(b => b.addEventListener("cli
 document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; page = 0; renderTable(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
-  ["today", "activity", "news", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  ["today", "activity", "news", "press", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
   LS("cse.tab", b.dataset.tab);
 }));
 document.getElementById("dClose").addEventListener("click", closeDetail);

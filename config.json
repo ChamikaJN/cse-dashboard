@@ -12,6 +12,7 @@
     "on_watchlist_signal_change": true,
     "on_watchlist_unusual_activity": true,
     "on_watchlist_announcement": true,
+    "on_watchlist_news": true,
     "on_new_buy_watch_sl20": false
   },
   "_fundamentals_help": "Optional. Add trailing EPS (LKR) from annual/quarterly reports to enable P/E in the long-term score, e.g. \"JKH.N0000\": {\"eps\": 1.25}",

@@ -15,7 +15,11 @@ import json
 import math
 import os
 import statistics as st
+import sys
 import time
+
+sys.path.insert(0, os.path.dirname(__file__))
+import news_rules  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -326,6 +330,106 @@ def activity_flags(s, vr):
     return flags
 
 
+# ---- news ----------------------------------------------------------------
+
+TAU_DAYS = {3: 7, 2: 4, 1: 2}       # how fast news fades, by materiality
+MACRO_WEIGHT = {"market": 0.1}        # macro news counts less than company news; whole-market least
+MACRO_DEFAULT = 0.25
+
+
+def news_scores(items, stocks, profiles, now_ms):
+    """Score per stock from company news (by story cluster) + sector/macro news."""
+    groups = {s["symbol"]: news_rules.stock_groups(s["symbol"].split(".")[0], profiles.get(s["symbol"].split(".")[0]), s["name"]) | {"market"}
+              for s in stocks}
+    best = {}   # (cluster, code) -> strongest item
+    macro_best = {}
+    for it in items:
+        age = max(0.0, (now_ms - it["ts"]) / 864e5)
+        decay = 0.5 ** (age / TAU_DAYS.get(it["mat"], 3))
+        for s in it.get("stocks", []):
+            v = it["dir"] * it["mat"] * it.get("w", 1) * s["conf"] * decay
+            k = (it["cluster"], s["code"])
+            if k not in best or abs(v) > abs(best[k][0]):
+                best[k] = (v, it)
+        for mc in it.get("macro", []):
+            k = (it["cluster"], mc["rule"])
+            v = mc["mat"] * it.get("w", 1) * decay
+            if k not in macro_best or v > macro_best[k][0]:
+                macro_best[k] = (v, mc, it)
+    per_code = {}
+    for (cl, code), (v, it) in best.items():
+        d = per_code.setdefault(code, {"score": 0.0, "items": []})
+        d["score"] += v
+        d["items"].append(it)
+    out = {}
+    for s in stocks:
+        code = s["symbol"].split(".")[0]
+        d = per_code.get(code, {"score": 0.0, "items": []})
+        macro_v, macro_items = 0.0, []
+        for (cl, rule), (v, mc, it) in macro_best.items():
+            for g, dirn in mc["effects"].items():
+                if g in groups[s["symbol"]] and dirn:
+                    macro_v += dirn * v * MACRO_WEIGHT.get(g, MACRO_DEFAULT)
+                    macro_items.append(it)
+                    break
+        out[s["symbol"]] = {"direct": d["score"], "macro": macro_v, "items": sorted(d["items"], key=lambda i: -i["ts"]),
+                            "macroItems": sorted(macro_items, key=lambda i: -i["ts"]), "groups": sorted(groups[s["symbol"]] - {"market"})}
+    return out
+
+
+def news_label(score, n):
+    if not n and abs(score) < 0.5:
+        return "No news"
+    if score >= 2.5:
+        return "Positive"
+    if score >= 1:
+        return "Slightly positive"
+    if score <= -2.5:
+        return "Negative"
+    if score <= -1:
+        return "Slightly negative"
+    return "Neutral"
+
+
+def confirmation(score, pct, vr, spike):
+    """Pair the news with the market's reaction."""
+    pct = pct or 0
+    vr = vr or 0
+    if score >= 1 and pct > 0 and vr >= 1.3:
+        return "agree_up", "Positive news and the market agrees (price up on strong volume)"
+    if score >= 1 and pct <= 0:
+        return "lag_up", "Positive news, but the price hasn't reacted yet: check whether it's already priced in"
+    if score >= 1:
+        return "mild_up", "Positive news, price up on normal volume"
+    if score <= -1 and pct < 0 and vr >= 1.3:
+        return "agree_down", "Negative news and the market agrees (price down on strong volume)"
+    if score <= -1 and pct >= 0:
+        return "hold_down", "Negative news, but the price is holding up: watch for a delayed reaction"
+    if score <= -1:
+        return "mild_down", "Negative news, price down on normal volume"
+    if spike:
+        return "unexplained", "Unusual volume with no news found: possibly news not yet public"
+    return None, None
+
+
+def news_block(ns, pct, vr, now_ms):
+    score = ns["direct"] + ns["macro"]
+    recent = [i for i in ns["items"] if now_ms - i["ts"] <= 7 * 864e5]
+    # The news-vs-market check uses company-specific news only; economy news just shades the score.
+    tag, text = confirmation(ns["direct"] if recent else 0, pct, vr, bool(vr and vr >= 2.5))
+    return {"score": round(score, 2), "direct": round(ns["direct"], 2), "macro": round(ns["macro"], 2),
+            "label": news_label(score if recent else ns["macro"] * 0.5, len(recent)), "n7": len(recent), "conf": tag, "confText": text,
+            "ids": [i["id"] for i in ns["items"][:12]], "macroIds": list(dict.fromkeys(i["id"] for i in ns["macroItems"]))[:6],
+            "groups": ns["groups"]}
+
+
+def slim_news(it, code_syms):
+    return {k: it.get(k) for k in ("id", "outlet", "outlets", "lang", "title", "link", "ts", "date", "desc", "event", "dir", "mat", "cluster", "market")} | {
+        "stocks": [{"code": s["code"], "via": s["via"], "symbols": code_syms.get(s["code"], [])} for s in it.get("stocks", [])],
+        "macro": [{"label": m["label"], "effects": m["effects"]} for m in it.get("macro", [])],
+    }
+
+
 # ---- main ----------------------------------------------------------------
 
 def main():
@@ -354,6 +458,12 @@ def main():
     anns = snap.get("announcements", [])
     ann = match_announcements(anns, snap["stocks"])
     now_ms = time.time() * 1000
+    profiles = (load(os.path.join(DATA, "profiles.json"), {}) or {}).get("items", {})
+    news_items = [i for i in (load(os.path.join(DATA, "news.json"), {}) or {}).get("items", []) if now_ms - i["ts"] <= 10 * 864e5]
+    nscore = news_scores(news_items, snap["stocks"], profiles, now_ms)
+    code_syms = {}
+    for s0 in snap["stocks"]:
+        code_syms.setdefault(s0["symbol"].split(".")[0], []).append(s0["symbol"])
     detail_dir = os.path.join(DATA, "stocks")
     os.makedirs(detail_dir, exist_ok=True)
 
@@ -400,6 +510,8 @@ def main():
             "activity": {"volRatio": round(vr, 2) if vr else None, "crossingQty": s.get("crossingQty") or 0,
                          "blocks": s.get("blocks", []), "spike": bool(vr and vr >= SPIKE)},
             "ann": {"n7": len(recent7), "n": len(news), "ids": [a["id"] for a in news[:12]]},
+            "sector": s.get("sector"),
+            "news": news_block(nscore[sym], s["pct"], vr, now_ms),
         })
         # ... and full detail, loaded only when a stock is opened.
         save(os.path.join(detail_dir, f"{sym}.json"), {
@@ -413,6 +525,9 @@ def main():
         "stocks": out_stocks,
         "announcements": [a for a in anns if a.get("symbols")][:250],
         "thresholds": {"buy": BUY, "sell": SELL, "spike": SPIKE},
+        "news": [slim_news(i, code_syms) for i in sorted(news_items, key=lambda i: -i["ts"])[:400]],
+        "newsGroups": news_rules.GROUPS_DOC,
+        "newsSources": (load(os.path.join(DATA, "news.json"), {}) or {}).get("sources", {}),
     }
     save(os.path.join(DATA, "latest.json"), latest)
     save(os.path.join(DATA, "signals.json"), {"asOf": snap["market"]["asOf"], "signals": signals})
