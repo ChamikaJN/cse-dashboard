@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSE Signals Dashboard</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f4; --surface-1:#ffffff; --surface-2:#f0f0ee; --line:#e3e3df; --grid:#ececea;
+  --text-primary:#191919; --text-secondary:#666666; --text-tertiary:#8a8a86;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+  --good:#0aac23; --good-text:#006c10; --good-bg:#e6f6e8;
+  --warn:#fbb315; --warn-text:#8a5a00; --warn-bg:#fdf3dc;
+  --crit:#dc3c3d; --crit-text:#b12627; --crit-bg:#fce9e9;
+  --muted-bg:#eeeeec;
+  --div-pos:#2370cd; --div-neg:#dc3c3d; --div-mid:#efefef;
+  --accent:#257de0;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#121212; --surface-1:#191919; --surface-2:#222; --line:#2e2e2e; --grid:#262626;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-tertiary:#777;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+    --good-text:#3ccf55; --good-bg:#13301a; --warn-text:#fbc54a; --warn-bg:#352a10;
+    --crit-text:#f07374; --crit-bg:#3a1a1a; --muted-bg:#262626;
+    --div-pos:#338ced; --div-neg:#eb6263; --div-mid:#383838; --accent:#338ced;
+    --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121212; --surface-1:#191919; --surface-2:#222; --line:#2e2e2e; --grid:#262626;
+  --text-primary:#efefef; --text-secondary:#9c9c9c; --text-tertiary:#777;
+  --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+  --good-text:#3ccf55; --good-bg:#13301a; --warn-text:#fbc54a; --warn-bg:#352a10;
+  --crit-text:#f07374; --crit-bg:#3a1a1a; --muted-bg:#262626;
+  --div-pos:#338ced; --div-neg:#eb6263; --div-mid:#383838; --accent:#338ced; --shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 20px 48px}
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+header.top h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.01em}
+.asof{color:var(--text-secondary);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--muted-bg);color:var(--text-secondary)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--text-tertiary)}
+.pill.open .dot{background:var(--good)} .pill.open{color:var(--good-text);background:var(--good-bg)}
+.spacer{flex:1}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.seg{display:inline-flex;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--text-secondary);font:inherit;font-weight:550;padding:6px 12px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--text-primary);color:var(--surface-1)}
+.seg button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl-label{font-size:12px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.iconbtn{border:1px solid var(--line);background:var(--surface-1);color:var(--text-secondary);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+.banner{background:var(--warn-bg);color:var(--warn-text);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.card h2{font-size:14px;margin:0 0 2px;font-weight:650}
+.card .sub{color:var(--text-secondary);font-size:12.5px;margin:0 0 12px}
+.grid{display:grid;gap:14px}
+.pulse{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1000px){.pulse{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile .k{font-size:12px;color:var(--text-secondary);font-weight:600}
+.tile .v{font-size:24px;font-weight:650;letter-spacing:-.02em;margin-top:2px}
+.tile .d{font-size:13px;margin-top:2px;font-weight:550}
+.up{color:var(--good-text)} .down{color:var(--crit-text)} .flat{color:var(--text-secondary)}
+.breadth{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:10px 0 6px;background:var(--surface-1)}
+.breadth span{display:block;height:100%}
+.legend-row{display:flex;gap:12px;font-size:12px;color:var(--text-secondary);flex-wrap:wrap}
+.legend-row i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.two{grid-template-columns:1fr 1fr;margin-top:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.opp{display:flex;flex-direction:column;gap:8px}
+.opp-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--surface-1)}
+.opp-item:hover{background:var(--surface-2)}
+.opp-item .sym{font-weight:650}
+.opp-item .why{color:var(--text-secondary);font-size:12.5px;margin-top:1px}
+.scorebox{min-width:46px;text-align:center;border-radius:8px;padding:4px 6px;font-weight:700;font-size:15px}
+.empty{color:var(--text-secondary);font-size:13px;padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge.buy{background:var(--good-bg);color:var(--good-text)}
+.badge.hold{background:var(--warn-bg);color:var(--warn-text)}
+.badge.sell{background:var(--crit-bg);color:var(--crit-text)}
+.badge.na{background:var(--muted-bg);color:var(--text-secondary)}
+.tbl-wrap{overflow:auto;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--text-secondary);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--surface-1)}
+th.r,td.r{text-align:right}
+td{padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:middle}
+tbody tr{cursor:pointer} tbody tr:hover td{background:var(--surface-2)}
+.sbar{position:relative;width:90px;height:6px;border-radius:3px;background:var(--muted-bg)}
+.sbar b{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.sbar .t{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--text-tertiary);opacity:.5}
+.flagtxt{font-size:12px;color:var(--warn-text)}
+.tag{font-size:11px;font-weight:650;color:var(--text-secondary);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:5px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+input[type=search],input[type=number],input[type=text],select{font:inherit;color:var(--text-primary);background:var(--surface-1);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.sectors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px;border-radius:10px;overflow:hidden}
+.sec{padding:10px;min-height:62px;cursor:default}
+.sec .n{font-size:12px;font-weight:600;line-height:1.25}
+.sec .p{font-size:15px;font-weight:700;margin-top:4px}
+/* drawer */
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--surface-1);z-index:21;overflow:auto;transform:translateX(100%);transition:transform .2s ease;border-left:1px solid var(--line)}
+.drawer.open{transform:none} .drawer-bg.open{display:block}
+.drawer .hd{position:sticky;top:0;background:var(--surface-1);padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;z-index:2}
+.drawer .bd{padding:16px 20px 40px}
+.drawer h3{margin:0;font-size:18px}
+.close{margin-left:auto}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.tt{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:5}
+.tt .row{display:flex;align-items:center;gap:6px} .tt .key{width:12px;height:2px;border-radius:1px}
+.tt strong{font-weight:700}
+.factor{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;margin:7px 0}
+.factor .nm{font-size:12.5px;font-weight:600}
+.factor .tx{grid-column:1/-1;font-size:12.5px;color:var(--text-secondary);margin-top:-4px}
+.fbar{position:relative;height:14px;background:var(--surface-2);border-radius:4px}
+.fbar .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--text-tertiary)}
+.fbar b{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.styles3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.styles3 .s{border:1px solid var(--line);border-radius:10px;padding:10px}
+.styles3 .s.sel{border-color:var(--text-primary)}
+.styles3 .s .k{font-size:11.5px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.styles3 .s .v{font-size:20px;font-weight:700;margin:2px 0 4px}
+.sec-title{font-size:13px;font-weight:650;margin:18px 0 6px}
+ul.clean{margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;background:none;font:inherit;font-weight:600;color:var(--text-secondary);padding:9px 12px;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--text-primary);border-bottom-color:var(--text-primary)}
+.hidden{display:none!important}
+.pf-form{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.pf-form label{display:flex;flex-direction:column;font-size:12px;color:var(--text-secondary);gap:3px;font-weight:600}
+.btn{font:inherit;font-weight:600;background:var(--text-primary);color:var(--surface-1);border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
+.link{background:none;border:0;color:var(--crit-text);cursor:pointer;font:inherit;font-size:12px}
+footer{margin-top:24px;color:var(--text-tertiary);font-size:12px;line-height:1.6}
+.help p{margin:0 0 10px;color:var(--text-secondary)} .help h3{font-size:14px;margin:16px 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>CSE Signals</h1>
+    <span id="status" class="pill"><span class="dot"></span><span>-</span></span>
+    <span id="asof" class="asof num"></span>
+    <span class="spacer"></span>
+    <button class="iconbtn" id="themeBtn" title="Switch light / dark">◐ Theme</button>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+
+  <div class="controls">
+    <span class="ctl-label">Signal style</span>
+    <div class="seg" id="styleSeg" role="group" aria-label="Signal style">
+      <button data-style="short">Short term <small>(days–weeks)</small></button>
+      <button data-style="medium">Medium term <small>(weeks–months)</small></button>
+      <button data-style="long">Long term <small>(months+)</small></button>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="today" aria-selected="true">Today</button>
+    <button role="tab" data-tab="portfolio" aria-selected="false">My portfolio</button>
+    <button role="tab" data-tab="help" aria-selected="false">How signals work</button>
+  </nav>
+
+  <!-- TODAY -->
+  <section id="tab-today">
+    <div class="grid pulse" id="pulse"></div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2>🟢 Buy watch</h2>
+        <p class="sub">Strongest scores for the selected style. A starting point for your own research.</p>
+        <div class="opp" id="buyList"></div>
+      </div>
+      <div class="card">
+        <h2>🔴 Sell watch</h2>
+        <p class="sub">Weakest scores. Worth reviewing if you hold them.</p>
+        <div class="opp" id="sellList"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>All tracked stocks</h2>
+      <p class="sub">S&amp;P SL20 plus your watchlist. Click any row for the full breakdown.</p>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search symbol or name" aria-label="Search">
+        <div class="seg" id="setSeg">
+          <button data-set="all" aria-pressed="true">All</button>
+          <button data-set="watch" aria-pressed="false">Watchlist</button>
+          <button data-set="sl20" aria-pressed="false">SL20</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table id="tbl">
+          <thead><tr>
+            <th data-k="symbol">Stock</th>
+            <th data-k="price" class="r">Price (LKR)</th>
+            <th data-k="pct" class="r">Today</th>
+            <th data-k="score">Score</th>
+            <th data-k="label">Signal</th>
+            <th data-k="reason">Main reason</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Sectors today</h2>
+      <p class="sub">S&amp;P/CSE sector index change. Blue = up, red = down, grey = flat.</p>
+      <div class="sectors" id="sectors"></div>
+    </div>
+  </section>
+
+  <!-- PORTFOLIO -->
+  <section id="tab-portfolio" class="hidden">
+    <div class="card">
+      <h2>My portfolio</h2>
+      <p class="sub">Your holdings stay in <b>this browser only</b> (not on GitHub). Each holding uses the signal style you pick for it.</p>
+      <form class="pf-form" id="pfForm">
+        <label>Symbol <input type="text" id="pfSym" list="symList" placeholder="e.g. JKH.N0000" required style="width:140px"></label>
+        <label>Quantity <input type="number" id="pfQty" min="1" step="1" required style="width:110px"></label>
+        <label>Avg cost (LKR) <input type="number" id="pfCost" min="0" step="0.01" required style="width:120px"></label>
+        <label>Style <select id="pfStyle"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="long">Long</option></select></label>
+        <button class="btn" type="submit">Add</button>
+        <datalist id="symList"></datalist>
+      </form>
+      <div class="grid pulse" id="pfTiles" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px"></div>
+      <div class="tbl-wrap"><table id="pfTbl"><thead><tr>
+        <th>Stock</th><th class="r">Qty</th><th class="r">Avg cost</th><th class="r">Price</th>
+        <th class="r">Value</th><th class="r">Profit / loss</th><th>Style</th><th>Signal</th><th></th>
+      </tr></thead><tbody></tbody></table></div>
+      <p class="sub" style="margin-top:10px">Only stocks tracked by the dashboard (SL20 + watchlist in <code>config.json</code>) have live prices and signals. Add others to the watchlist to track them.</p>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section id="tab-help" class="hidden">
+    <div class="card help">
+      <h2>How the signals work</h2>
+      <p>Every stock gets a score from 0 to 100 for each style. 50 is neutral. Each style blends several factors, and you can see the breakdown by clicking a stock.</p>
+      <h3>Labels</h3>
+      <p><span class="badge buy">▲ Buy watch</span> score 65 or above · <span class="badge hold">● Hold</span> 36 to 64 · <span class="badge sell">▼ Sell watch</span> 35 or below · <span class="badge na">Avoid</span> trades too thinly to buy or sell easily.</p>
+      <h3>Short term (days to weeks)</h3>
+      <p>20-day trend, RSI (overbought/oversold), MACD momentum turns, volume versus normal, 5-day price change.</p>
+      <h3>Medium term (weeks to months)</h3>
+      <p>50-day trend, 20/50-day crossover, 3-month performance versus the typical SL20 stock, RSI, position in the 52-week range.</p>
+      <h3>Long term (months and longer)</h3>
+      <p>200-day trend, golden/death cross (50 vs 200-day), 12-month return, price stability, distance from the 52-week high, and P/E if you add EPS figures in <code>config.json</code>.</p>
+      <h3>CSE-specific notes</h3>
+      <p>XD (ex-dividend) dates cause a price drop that is not a real sell signal. The dashboard flags these from CSE announcements. Foreign net buying/selling is shown for the last completed day.</p>
+      <h3>Limits</h3>
+      <p>Signals are a screening tool built only from price, volume and public announcements. They are not predictions and not financial advice. Check company results and news before acting.</p>
+    </div>
+  </section>
+
+  <footer>
+    Data: Colombo Stock Exchange public website (cse.lk), refreshed automatically during market hours. Unofficial data source; may be delayed or change without notice.
+    Signals are for screening only and are not financial advice.
+  </footer>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="hd"><div><h3 id="dTitle"></h3><div id="dSub" class="asof"></div></div><button class="iconbtn close" id="dClose">✕ Close</button></div>
+  <div class="bd" id="dBody"></div>
+</aside>
+
+<script>
+(() => {
+"use strict";
+const STYLE_NAMES = {short:"Short term", medium:"Medium term", long:"Long term"};
+const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+let D = null, style = LS("cse.style") || "medium", set = "all", sortK = "score", sortDir = -1, query = "";
+
+// ---------- helpers ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") el.className = v; else if (k === "style") el.style.cssText = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+const fmt = (n, d = 2) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("en-LK", {minimumFractionDigits: d, maximumFractionDigits: d});
+const fmtBig = n => n == null ? "–" : Math.abs(n) >= 1e9 ? fmt(n / 1e9, 2) + " bn" : Math.abs(n) >= 1e6 ? fmt(n / 1e6, 1) + " mn" : fmt(n, 0);
+const sgn = n => n > 0 ? "up" : n < 0 ? "down" : "flat";
+const arrow = n => n > 0 ? "▲" : n < 0 ? "▼" : "•";
+const pctTxt = n => n == null ? "–" : (n > 0 ? "+" : "") + fmt(n, 2) + "%";
+function labelClass(l) { return l === "Buy watch" ? "buy" : l === "Sell watch" ? "sell" : l === "Hold" ? "hold" : "na"; }
+function badge(l) { const c = labelClass(l); const i = c === "buy" ? "▲ " : c === "sell" ? "▼ " : c === "hold" ? "● " : ""; return h("span", {class: "badge " + c}, i + (l || "–")); }
+function scoreText(s) { return s == null ? "var(--text-tertiary)" : s >= 65 ? "var(--good-text)" : s <= 35 ? "var(--crit-text)" : "var(--warn-text)"; }
+function scoreColor(s) { return s == null ? "var(--text-tertiary)" : s >= 65 ? "var(--good)" : s <= 35 ? "var(--crit)" : "var(--warn)"; }
+function scoreBox(s, l) { const c = labelClass(l); return h("div", {class: "scorebox num", style: `background:var(--${c === "buy" ? "good" : c === "sell" ? "crit" : c === "hold" ? "warn" : "muted"}-bg);color:var(--${c === "buy" ? "good" : c === "sell" ? "crit" : c === "hold" ? "warn" : "text"}-${c === "na" ? "secondary" : "text"})`}, s == null ? "–" : Math.round(s)); }
+const sty = s => s.styles[style] || {};
+
+// ---------- data ----------
+async function load() {
+  if (window.__DATA__) { D = window.__DATA__; return render(); }
+  try {
+    const r = await fetch("data/latest.json?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    D = await r.json(); render();
+  } catch (e) {
+    const b = document.getElementById("banner");
+    b.textContent = "Couldn't load data/latest.json yet. The first automatic update creates it (see README). " + e;
+    b.classList.remove("hidden");
+  }
+}
+
+function render() {
+  const m = D.market;
+  const st = document.getElementById("status");
+  const open = /trading/i.test(m.status || "");
+  st.className = "pill" + (open ? " open" : "");
+  st.lastChild.textContent = open ? "Market open" : (m.status || "Market closed");
+  const t = new Date(m.asOf);
+  document.getElementById("asof").textContent = "Data as of " + t.toLocaleString("en-GB", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo"}) + " (Colombo)";
+  if (D.sample) { const b = document.getElementById("banner"); b.textContent = D.sample; b.classList.remove("hidden"); }
+  document.querySelectorAll("#styleSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.style === style));
+  const dl = document.getElementById("symList"); dl.replaceChildren(...D.stocks.map(s => h("option", {value: s.symbol}, s.name)));
+  renderPulse(); renderOpps(); renderTable(); renderSectors(); renderPortfolio();
+}
+
+// ---------- pulse ----------
+function tile(k, v, d, dcls, extra) { return h("div", {class: "card tile"}, h("div", {class: "k"}, k), h("div", {class: "v num"}, v), d != null ? h("div", {class: "d num " + (dcls || "")}, d) : null, extra || null); }
+function renderPulse() {
+  const m = D.market, el = document.getElementById("pulse");
+  const tot = (m.advancers + m.decliners + m.unchanged) || 1;
+  const bar = h("div", {class: "breadth", role: "img", "aria-label": `${m.advancers} up, ${m.decliners} down, ${m.unchanged} unchanged`},
+    h("span", {style: `width:${m.advancers / tot * 100}%;background:var(--div-pos)`, title: m.advancers + " up"}),
+    h("span", {style: `width:${m.unchanged / tot * 100}%;background:var(--div-mid)`, title: m.unchanged + " unchanged"}),
+    h("span", {style: `width:${m.decliners / tot * 100}%;background:var(--div-neg)`, title: m.decliners + " down"}));
+  const lg = h("div", {class: "legend-row"}, h("span", {}, h("i", {style: "background:var(--div-pos)"}), m.advancers + " up"), h("span", {}, h("i", {style: "background:var(--div-neg)"}), m.decliners + " down"));
+  const f = m.foreign || {};
+  el.replaceChildren(
+    tile("ASPI", fmt(m.aspi.value), `${arrow(m.aspi.change)} ${fmt(m.aspi.change)} (${pctTxt(m.aspi.pct)})`, sgn(m.aspi.change)),
+    tile("S&P SL20", fmt(m.snp.value), `${arrow(m.snp.change)} ${fmt(m.snp.change)} (${pctTxt(m.snp.pct)})`, sgn(m.snp.change)),
+    tile("Turnover today", "LKR " + fmtBig(m.turnover), fmt(m.trades, 0) + " trades", "flat"),
+    tile("Market breadth", (m.advancers > m.decliners ? "More rising" : m.advancers < m.decliners ? "More falling" : "Balanced"), null, null, h("div", {}, bar, lg)),
+    tile("Foreign investors (net)", (f.net >= 0 ? "+" : "−") + "LKR " + fmtBig(Math.abs(f.net)), (f.net >= 0 ? "Net buying" : "Net selling") + (f.date ? " · " + new Date(f.date).toLocaleDateString("en-GB", {day: "2-digit", month: "short"}) : ""), f.net >= 0 ? "up" : "down"),
+  );
+}
+
+// ---------- opportunities ----------
+function oppItem(s) {
+  const x = sty(s);
+  return h("div", {class: "opp-item", tabindex: 0, role: "button", onclick: () => openDetail(s.symbol), onkeydown: e => { if (e.key === "Enter") openDetail(s.symbol); }},
+    scoreBox(x.score, x.label),
+    h("div", {}, h("div", {}, h("span", {class: "sym"}, s.symbol.replace(".N0000", "")), s.watch ? h("span", {class: "tag"}, "WATCH") : null, " ",
+      h("span", {class: "num " + sgn(s.change), style: "font-size:12.5px"}, `LKR ${fmt(s.price)} ${arrow(s.change)} ${pctTxt(s.pct)}`)),
+      h("div", {class: "why"}, (x.reasons || [])[0] || ""), s.flags.length ? h("div", {class: "flagtxt"}, "⚠ " + s.flags[0]) : null),
+    badge(x.label));
+}
+function renderOpps() {
+  const scored = D.stocks.filter(s => sty(s).score != null);
+  const buy = scored.filter(s => sty(s).label === "Buy watch").sort((a, b) => sty(b).score - sty(a).score).slice(0, 8);
+  const sell = scored.filter(s => sty(s).label === "Sell watch").sort((a, b) => sty(a).score - sty(b).score).slice(0, 8);
+  const empty = t => h("div", {class: "empty"}, t);
+  document.getElementById("buyList").replaceChildren(...(buy.length ? buy.map(oppItem) : [empty(`No buy-watch signals for ${STYLE_NAMES[style].toLowerCase()} today.`)]));
+  document.getElementById("sellList").replaceChildren(...(sell.length ? sell.map(oppItem) : [empty(`No sell-watch signals for ${STYLE_NAMES[style].toLowerCase()} today.`)]));
+}
+
+// ---------- table ----------
+function renderTable() {
+  let rows = D.stocks.filter(s => set === "all" || (set === "watch" ? s.watch : s.sl20));
+  if (query) rows = rows.filter(s => (s.symbol + " " + s.name).toLowerCase().includes(query));
+  const key = s => ({symbol: s.symbol, price: s.price, pct: s.pct, score: sty(s).score ?? -1, label: sty(s).score ?? -1, reason: (sty(s).reasons || [""])[0]})[sortK];
+  rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const tb = document.querySelector("#tbl tbody");
+  tb.replaceChildren(...rows.map(s => {
+    const x = sty(s);
+    const sb = h("div", {class: "sbar", title: x.score == null ? "" : "Score " + Math.round(x.score)},
+      h("b", {style: `width:${x.score || 0}%;background:${scoreColor(x.score)}`}), h("span", {class: "t", style: "left:35%"}), h("span", {class: "t", style: "left:65%"}));
+    return h("tr", {tabindex: 0, onclick: () => openDetail(s.symbol), onkeydown: e => { if (e.key === "Enter") openDetail(s.symbol); }},
+      h("td", {}, h("b", {}, s.symbol), s.watch ? h("span", {class: "tag"}, "WATCH") : null, h("div", {style: "font-size:12px;color:var(--text-secondary)"}, s.name)),
+      h("td", {class: "r num"}, fmt(s.price)),
+      h("td", {class: "r num " + sgn(s.change)}, arrow(s.change) + " " + pctTxt(s.pct)),
+      h("td", {}, h("div", {style: "display:flex;align-items:center;gap:8px"}, h("span", {class: "num", style: "width:22px;font-weight:650"}, x.score == null ? "–" : Math.round(x.score)), sb)),
+      h("td", {}, badge(x.label)),
+      h("td", {style: "color:var(--text-secondary);font-size:12.5px;max-width:360px"}, (x.reasons || [])[0] || "", s.flags.length ? h("div", {class: "flagtxt"}, "⚠ " + s.flags[0]) : null));
+  }));
+  document.querySelectorAll("#tbl th").forEach(th => th.textContent = th.textContent.replace(/ [↑↓]$/, "") + (th.dataset.k === sortK ? (sortDir > 0 ? " ↑" : " ↓") : ""));
+}
+
+// ---------- sectors (diverging blue/red, grey midpoint) ----------
+function divColor(p, max) {
+  const t = Math.min(1, Math.abs(p) / max);
+  if (Math.abs(p) < 0.05) return "var(--div-mid)";
+  return `color-mix(in oklab, ${p > 0 ? "var(--div-pos)" : "var(--div-neg)"} ${Math.round(18 + t * 72)}%, var(--div-mid))`;
+}
+function renderSectors() {
+  const secs = (D.sectors || []).filter(s => !/ALL SHARE|S&P SL20/i.test(s.name || "")).sort((a, b) => b.percentage - a.percentage);
+  const max = Math.max(1, ...secs.map(s => Math.abs(s.percentage || 0)));
+  document.getElementById("sectors").replaceChildren(...secs.map(s => {
+    const strong = Math.abs(s.percentage) / max > .55;
+    return h("div", {class: "sec", style: `background:${divColor(s.percentage, max)};color:${strong ? "#fff" : "var(--text-primary)"}`, title: `${s.name}: ${pctTxt(s.percentage)}`},
+      h("div", {class: "n"}, s.name), h("div", {class: "p num"}, arrow(s.percentage) + " " + pctTxt(s.percentage)));
+  }));
+}
+
+// ---------- charts ----------
+function sma(xs, n) { return xs.map((_, i) => i + 1 < n ? null : xs.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n); }
+function niceTicks(lo, hi, n = 4) {
+  const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n + 1);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6)); return out;
+}
+const NS = "http://www.w3.org/2000/svg";
+function s(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function priceChart(host, series, rangeN) {
+  host.replaceChildren();
+  const data = series.slice(-rangeN);
+  const closes = series.map(r => r[1]);
+  const lines = [
+    {name: "Price", c: "var(--series-1)", v: closes.slice(-rangeN), w: 2},
+    {name: "50-day avg", c: "var(--series-2)", v: sma(closes, 50).slice(-rangeN), w: 1.5},
+    {name: "200-day avg", c: "var(--series-3)", v: sma(closes, 200).slice(-rangeN), w: 1.5},
+  ];
+  const W = host.clientWidth || 700, H = 240, P = {l: 8, r: 92, t: 10, b: 24};
+  const all = lines.flatMap(l => l.v).filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .08 || 1; lo -= pad; hi += pad;
+  const x = i => P.l + i / Math.max(1, data.length - 1) * (W - P.l - P.r), y = v => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
+  const svg = s("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Price with 50 and 200 day averages"});
+  for (const t of niceTicks(lo, hi)) {
+    svg.append(s("line", {x1: P.l, x2: W - P.r, y1: y(t), y2: y(t), stroke: "var(--grid)"}));
+    const tx = s("text", {x: W - P.r + 6, y: y(t) + 4, fill: "var(--text-tertiary)", "font-size": 11}); tx.textContent = fmt(t, t < 100 ? 1 : 0); svg.append(tx);
+  }
+  const step = Math.max(1, Math.round(data.length / 5));
+  for (let i = 0; i < data.length; i += step) {
+    const tx = s("text", {x: x(i), y: H - 6, fill: "var(--text-tertiary)", "font-size": 11, "text-anchor": i === 0 ? "start" : "middle"});
+    tx.textContent = new Date(data[i][0]).toLocaleDateString("en-GB", {day: "2-digit", month: "short"}); svg.append(tx);
+  }
+  // end labels (direct labels, nudged apart)
+  const ends = [];
+  for (const l of lines) {
+    let d = "", started = false;
+    l.v.forEach((v, i) => { if (v == null) return; d += (started ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); started = true; });
+    if (d) svg.append(s("path", {d, fill: "none", stroke: l.c, "stroke-width": l.w, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    const last = l.v[l.v.length - 1]; if (last != null) ends.push({l, yy: y(last)});
+  }
+  ends.sort((a, b) => a.yy - b.yy); for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 13) ends[i].yy = ends[i - 1].yy + 13;
+  // labels sit in the right gutter, below the axis ticks column
+  for (const e of ends) { const t = s("text", {x: W - P.r + 44, y: e.yy + 4, fill: "var(--text-secondary)", "font-size": 10.5}); t.textContent = e.l.name.replace("-day avg", "d"); svg.append(s("line", {x1: W - P.r + 36, x2: W - P.r + 42, y1: e.yy, y2: e.yy, stroke: e.l.c, "stroke-width": 2})); svg.append(t); }
+  const hair = s("line", {y1: P.t, y2: H - P.b, stroke: "var(--text-tertiary)", "stroke-width": 1, opacity: 0});
+  const dots = lines.map(l => { const c = s("circle", {r: 4, fill: l.c, stroke: "var(--surface-1)", "stroke-width": 2, opacity: 0}); return c; });
+  svg.append(hair, ...dots);
+  const ov = s("rect", {x: P.l, y: P.t, width: W - P.l - P.r, height: H - P.t - P.b, fill: "transparent", tabindex: 0});
+  svg.append(ov);
+  const tt = h("div", {class: "tt"});
+  host.append(svg, tt);
+  function show(i) {
+    i = Math.max(0, Math.min(data.length - 1, i));
+    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("opacity", 1);
+    lines.forEach((l, k) => { const v = l.v[i]; dots[k].setAttribute("opacity", v == null ? 0 : 1); if (v != null) { dots[k].setAttribute("cx", x(i)); dots[k].setAttribute("cy", y(v)); } });
+    tt.replaceChildren(h("div", {style: "color:var(--text-secondary);margin-bottom:4px"}, new Date(data[i][0]).toLocaleDateString("en-GB", {weekday: "short", day: "2-digit", month: "short", year: "numeric"})),
+      ...lines.filter(l => l.v[i] != null).map(l => h("div", {class: "row"}, h("span", {class: "key", style: "background:" + l.c}), h("strong", {class: "num"}, fmt(l.v[i])), h("span", {style: "color:var(--text-secondary)"}, l.name))),
+      h("div", {class: "row", style: "color:var(--text-secondary)"}, "Volume ", h("strong", {class: "num", style: "color:var(--text-primary)"}, fmt(data[i][2], 0))));
+    tt.style.display = "block";
+    const px = x(i) / W * host.clientWidth; tt.style.left = (px > host.clientWidth * .6 ? px - tt.offsetWidth - 12 : px + 12) + "px"; tt.style.top = "8px";
+  }
+  let cur = data.length - 1;
+  ov.addEventListener("pointermove", e => { const r = svg.getBoundingClientRect(); const mx = (e.clientX - r.left) / r.width * W; cur = Math.round((mx - P.l) / (W - P.l - P.r) * (data.length - 1)); show(cur); });
+  ov.addEventListener("pointerleave", () => { tt.style.display = "none"; hair.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0)); });
+  ov.addEventListener("focus", () => show(cur));
+  ov.addEventListener("keydown", e => { if (e.key === "ArrowLeft") show(--cur); if (e.key === "ArrowRight") show(++cur); });
+  ov.addEventListener("blur", () => { tt.style.display = "none"; hair.setAttribute("opacity", 0); });
+}
+
+function volumeChart(host, series, rangeN) {
+  host.replaceChildren();
+  const data = series.slice(-rangeN);
+  const W = host.clientWidth || 700, H = 80, P = {l: 8, r: 92, t: 6, b: 4};
+  const max = Math.max(...data.map(d => d[2])) || 1;
+  const bw = (W - P.l - P.r) / data.length;
+  const svg = s("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Daily volume"});
+  const tt = h("div", {class: "tt"});
+  data.forEach((d, i) => {
+    const bh = Math.max(1, d[2] / max * (H - P.t - P.b)), up = i > 0 ? d[1] >= data[i - 1][1] : true;
+    const r = s("rect", {x: P.l + i * bw + (bw > 4 ? 1 : 0), y: H - P.b - bh, width: Math.max(1, bw - (bw > 4 ? 2 : 0.5)), height: bh, fill: "var(--text-tertiary)", opacity: up ? .55 : .3, rx: bw > 6 ? 1.5 : 0});
+    const hit = s("rect", {x: P.l + i * bw, y: P.t, width: bw, height: H - P.t - P.b, fill: "transparent"});
+    hit.addEventListener("pointerenter", () => { r.setAttribute("opacity", .95); tt.replaceChildren(h("strong", {class: "num"}, fmt(d[2], 0)), " shares · ", new Date(d[0]).toLocaleDateString("en-GB", {day: "2-digit", month: "short"})); tt.style.display = "block"; const px = (P.l + i * bw) / W * host.clientWidth; tt.style.left = (px > host.clientWidth * .6 ? px - 170 : px + 10) + "px"; tt.style.top = "0"; });
+    hit.addEventListener("pointerleave", () => { r.setAttribute("opacity", up ? .55 : .3); tt.style.display = "none"; });
+    svg.append(r, hit);
+  });
+  const lab = s("text", {x: W - P.r + 6, y: 16, fill: "var(--text-tertiary)", "font-size": 11}); lab.textContent = "Volume"; svg.append(lab);
+  host.append(svg, tt);
+}
+
+// ---------- detail drawer ----------
+let detailSym = null, detailRange = 130;
+function openDetail(sym) {
+  detailSym = sym;
+  const st = D.stocks.find(x => x.symbol === sym); if (!st) return;
+  document.getElementById("dTitle").textContent = st.symbol + " · " + st.name;
+  document.getElementById("dSub").replaceChildren(h("span", {class: "num"}, "LKR " + fmt(st.price) + " "), h("span", {class: "num " + sgn(st.change)}, `${arrow(st.change)} ${fmt(st.change)} (${pctTxt(st.pct)})`),
+    st.sl20 ? h("span", {class: "tag"}, "SL20") : null, st.watch ? h("span", {class: "tag"}, "WATCH") : null);
+  const b = document.getElementById("dBody");
+  const ind = st.ind;
+  const three = h("div", {class: "styles3"}, ...["short", "medium", "long"].map(k => {
+    const x = st.styles[k];
+    return h("div", {class: "s" + (k === style ? " sel" : ""), role: "button", tabindex: 0, style: "cursor:pointer", onclick: () => { setStyle(k); openDetail(sym); }},
+      h("div", {class: "k"}, STYLE_NAMES[k]), h("div", {class: "v num", style: "color:" + scoreText(x.score)}, x.score == null ? "–" : Math.round(x.score)), badge(x.label));
+  }));
+  const rangeSeg = h("div", {class: "seg", style: "margin:4px 0 8px"}, ...[["3M", 65], ["6M", 130], ["1Y", 260]].map(([t, n]) =>
+    h("button", {"aria-pressed": detailRange === n, onclick: () => { detailRange = n; openDetail(sym); }}, t)));
+  const pc = h("div", {class: "chart"}), vc = h("div", {class: "chart", style: "margin-top:4px"});
+  const legend = h("div", {class: "legend-row", style: "margin-bottom:4px"},
+    h("span", {}, h("i", {style: "background:var(--series-1);height:2px;vertical-align:3px"}), "Price"),
+    h("span", {}, h("i", {style: "background:var(--series-2);height:2px;vertical-align:3px"}), "50-day avg"),
+    h("span", {}, h("i", {style: "background:var(--series-3);height:2px;vertical-align:3px"}), "200-day avg"));
+  const x = st.styles[style];
+  const factors = (x.factors || []).map(f => {
+    const v = f.s, w = v == null ? 0 : Math.abs(v - 50);
+    const bar = h("div", {class: "fbar"}, h("span", {class: "mid"}),
+      v == null ? null : h("b", {style: `${v >= 50 ? "left:50%" : "right:50%"};width:${w}%;background:${v >= 50 ? "var(--div-pos)" : "var(--div-neg)"}`}));
+    return h("div", {class: "factor"}, h("div", {class: "nm"}, f.name, h("span", {style: "color:var(--text-tertiary);font-weight:500"}, ` · ${Math.round(f.w * 100)}%`)), bar,
+      h("div", {class: "num", style: "text-align:right;font-weight:650"}, v == null ? "n/a" : Math.round(v)), h("div", {class: "tx"}, f.text));
+  });
+  const stats = h("table", {}, h("tbody", {}, ...[
+    ["RSI (14)", fmt(ind.rsi, 0)], ["20 / 50 / 200-day avg", [ind.sma20, ind.sma50, ind.sma200].map(v => fmt(v)).join(" / ")],
+    ["52-week range", fmt(ind.lo52) + " – " + fmt(ind.hi52)], ["Return 5d / 3m / 12m", [ind.ret5, ind.ret63, ind.ret245].map(pctTxt).join(" / ")],
+    ["Annual volatility", ind.vol == null ? "–" : fmt(ind.vol, 0) + "%"], ["Typical daily turnover (20d)", "LKR " + fmtBig(st.avgTurnover20) + (st.liquid ? "" : " · thin")],
+    ["Market cap", "LKR " + fmtBig(st.marketCap)], ["History available", ind.bars + " trading days"],
+  ].map(([k, v]) => h("tr", {style: "cursor:default"}, h("td", {style: "color:var(--text-secondary)"}, k), h("td", {class: "r num"}, v)))));
+  b.replaceChildren(...[
+    three,
+    st.flags.length ? h("div", {class: "banner"}, ...st.flags.map(f => h("div", {}, "⚠ " + f))) : null,
+    h("div", {class: "sec-title"}, "Price"), h("div", {style: "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"}, legend, rangeSeg), pc, vc,
+    h("div", {class: "sec-title"}, `Why it scores ${x.score == null ? "–" : Math.round(x.score)} (${STYLE_NAMES[style].toLowerCase()})`),
+    h("div", {style: "font-size:12px;color:var(--text-secondary);margin-bottom:4px"}, "Bars right of centre push towards buy, left towards sell. % = factor weight."),
+    ...factors,
+    h("div", {class: "sec-title"}, "Key numbers"), stats,
+    h("div", {class: "sec-title"}, "Recent announcements"),
+    st.news.length ? h("ul", {class: "clean"}, ...st.news.map(n => h("li", {}, `${n.date} · ${n.category}` + (n.xd ? ` · XD ${n.xd}` : "") + (n.remarks ? ` · ${n.remarks}` : "")))) : h("div", {class: "asof"}, "None in the latest CSE disclosure feed."),
+  ].filter(Boolean));
+  document.getElementById("drawer").classList.add("open"); document.getElementById("drawerBg").classList.add("open");
+  document.getElementById("drawer").setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => { priceChart(pc, st.series, detailRange); volumeChart(vc, st.series, detailRange); });
+}
+function closeDetail() { detailSym = null; document.getElementById("drawer").classList.remove("open"); document.getElementById("drawerBg").classList.remove("open"); document.getElementById("drawer").setAttribute("aria-hidden", "true"); }
+
+// ---------- portfolio (localStorage only) ----------
+function pf() { return LS("cse.portfolio") || []; }
+function renderPortfolio() {
+  const rows = pf(), by = Object.fromEntries(D.stocks.map(s => [s.symbol, s]));
+  let val = 0, cost = 0, day = 0;
+  const tb = document.querySelector("#pfTbl tbody");
+  tb.replaceChildren(...(rows.length ? rows.map((r, i) => {
+    const s = by[r.symbol], px = s ? s.price : null, v = px != null ? px * r.qty : null, c = r.cost * r.qty, pl = v != null ? v - c : null;
+    if (v != null) { val += v; cost += c; day += (s.change || 0) * r.qty; }
+    const x = s ? s.styles[r.style] : null;
+    return h("tr", {style: s ? "" : "cursor:default", onclick: e => { if (s && e.target.tagName !== "BUTTON") openDetail(r.symbol); }},
+      h("td", {}, h("b", {}, r.symbol), s ? null : h("div", {class: "flagtxt"}, "Not tracked: add to watchlist in config.json")),
+      h("td", {class: "r num"}, fmt(r.qty, 0)), h("td", {class: "r num"}, fmt(r.cost)), h("td", {class: "r num"}, fmt(px)),
+      h("td", {class: "r num"}, fmt(v, 0)), h("td", {class: "r num " + sgn(pl)}, pl == null ? "–" : `${arrow(pl)} ${fmt(pl, 0)} (${pctTxt(pl / c * 100)})`),
+      h("td", {}, STYLE_NAMES[r.style]), h("td", {}, x ? badge(x.label) : "–"),
+      h("td", {}, h("button", {class: "link", onclick: () => { const p = pf(); p.splice(i, 1); LS("cse.portfolio", p); renderPortfolio(); }}, "Remove")));
+  }) : [h("tr", {style: "cursor:default"}, h("td", {colspan: 9, class: "asof", style: "padding:18px"}, "No holdings yet. Add your first one above."))]));
+  document.getElementById("pfTiles").replaceChildren(
+    tile("Market value", "LKR " + fmtBig(val)),
+    tile("Total profit / loss", (val - cost >= 0 ? "+" : "−") + "LKR " + fmtBig(Math.abs(val - cost)), cost ? pctTxt((val - cost) / cost * 100) : null, sgn(val - cost)),
+    tile("Change today", (day >= 0 ? "+" : "−") + "LKR " + fmtBig(Math.abs(day)), null, null));
+}
+document.getElementById("pfForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const p = pf(); p.push({symbol: document.getElementById("pfSym").value.trim().toUpperCase(), qty: +document.getElementById("pfQty").value, cost: +document.getElementById("pfCost").value, style: document.getElementById("pfStyle").value});
+  LS("cse.portfolio", p); e.target.reset(); renderPortfolio();
+});
+
+// ---------- wiring ----------
+function setStyle(k) { style = k; LS("cse.style", k); render(); }
+document.querySelectorAll("#styleSeg button").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.style)));
+document.querySelectorAll("#setSeg button").forEach(b => b.addEventListener("click", () => { set = b.dataset.set; document.querySelectorAll("#setSeg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderTable(); }));
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.toLowerCase(); renderTable(); });
+document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => { const k = th.dataset.k; sortDir = sortK === k ? -sortDir : (k === "symbol" ? 1 : -1); sortK = k; renderTable(); }));
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  ["today", "portfolio", "help"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+}));
+document.getElementById("dClose").addEventListener("click", closeDetail);
+document.getElementById("drawerBg").addEventListener("click", closeDetail);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+const savedTheme = LS("cse.theme"); if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark"; LS("cse.theme", dark ? "light" : "dark");
+  if (detailSym) openDetail(detailSym);
+});
+window.addEventListener("resize", () => { if (detailSym) openDetail(detailSym); });
+
+load();
+// Refresh every 5 minutes while the page is open (new data lands after each scheduled update).
+if (!window.__DATA__) setInterval(load, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

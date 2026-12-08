@@ -1,0 +1,70 @@
+name: Update CSE dashboard
+
+on:
+  schedule:
+    # GitHub cron runs in UTC. Colombo = UTC+5:30. CSE trades 09:30-14:30 Mon-Fri.
+    - cron: "15 4-8 * * 1-5"   # hourly during the session: 09:45, 10:45 ... 13:45 Colombo
+    - cron: "50 9 * * 1-5"     # after the close: 15:20 Colombo (final prices + alerts)
+  workflow_dispatch: {}        # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write   # save price history back to the repo
+  pages: write      # publish the dashboard
+  id-token: write
+
+concurrency:
+  group: cse-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect data from cse.lk
+        run: python scripts/collect.py
+
+      - name: Score stocks
+        run: python scripts/analyze.py
+
+      - name: Send alerts (after-close run only)
+        if: github.event.schedule == '50 9 * * 1-5' || github.event_name == 'workflow_dispatch'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+        run: python scripts/alerts.py
+
+      - name: Save history to the repo
+        run: |
+          git config user.name "cse-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/history data/market_history.json data/signals_sent.json
+          git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Colombo date '+%Y-%m-%d %H:%M')"
+          git push
+
+      - name: Build site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/latest.json _site/data/
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
