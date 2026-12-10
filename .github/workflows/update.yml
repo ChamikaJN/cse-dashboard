@@ -57,7 +57,7 @@ jobs:
         run: |
           git config user.name "cse-dashboard-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/history data/market_history.json data/signals_sent.json data/announcements.json data/news.json data/profiles.json
+          git add data/history data/market_history.json data/signals_sent.json data/announcements.json data/news.json data/profiles.json data/company_events data/move_news.json data/moves_pending.json
           git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Colombo date '+%Y-%m-%d %H:%M')"
           git pull --rebase --quiet || true
           git push

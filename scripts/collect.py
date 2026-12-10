@@ -20,6 +20,7 @@ import cse_api as api  # noqa: E402
 import announcements as ann_mod  # noqa: E402
 import profiles as prof_mod  # noqa: E402
 import news as news_mod  # noqa: E402
+import company_events as ce_mod  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -170,6 +171,13 @@ def main():
         news_mod.main(stocks, profs, daily=full_refresh or not os.path.exists(os.path.join(DATA, "news.json")))
     except Exception as e:
         print("news failed:", e)
+
+    # Company event history (announcements, results, dividends) for explaining big moves
+    try:
+        ce_mod.update(stocks, max_per_run=60 if full_refresh else 35)
+        ce_mod.lookup_pending_news(max_queries=25)
+    except Exception as e:
+        print("company events failed:", e)
 
     traded = [t for t in trades if t.get("sharevolume")]
     adv = sum(1 for t in traded if (t.get("change") or 0) > 0)

@@ -20,6 +20,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(__file__))
 import news_rules  # noqa: E402
+import moves as moves_mod  # noqa: E402
+import company_events  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -467,6 +469,24 @@ def main():
     detail_dir = os.path.join(DATA, "stocks")
     os.makedirs(detail_dir, exist_ok=True)
 
+    # Market return per day = median move of the SL20 shares (to tell stock-specific moves from market-wide ones)
+    by_day = {}
+    for s0 in snap["stocks"]:
+        if not s0["sl20"]:
+            continue
+        b = hist[s0["symbol"]]
+        for k in range(1, len(b)):
+            if b[k - 1][1]:
+                by_day.setdefault(b[k][0], []).append(b[k][1] / b[k - 1][1] - 1)
+    mkt_ret = {d: st.median(v) for d, v in by_day.items() if len(v) >= 5}
+    all_news = (load(os.path.join(DATA, "news.json"), {}) or {}).get("items", [])
+    news_by_code = {}
+    for it in all_news:
+        for s1 in it.get("stocks", []):
+            news_by_code.setdefault(s1["code"], []).append(it)
+    move_news = load(os.path.join(DATA, "move_news.json"), {}) or {}
+    pending_all = []
+
     out_stocks, signals = [], {}
     for s in snap["stocks"]:
         sym, bars, c = s["symbol"], hist[s["symbol"]], closes[s["symbol"]]
@@ -513,9 +533,21 @@ def main():
             "sector": s.get("sector"),
             "news": news_block(nscore[sym], s["pct"], vr, now_ms),
         })
+        # Big price moves and their likely reasons (chart markers)
+        code = sym.split(".")[0]
+        try:
+            markers, pending = moves_mod.explain(bars, mkt_ret, company_events.load_company(code),
+                                                 news_by_code.get(code, []), move_news, sym)
+        except Exception as ex:
+            print("moves failed", sym, ex)
+            markers, pending = [], []
+        for pe in pending:
+            pending_all.append({"code": code, "date": pe["d"], "name": news_rules._title(news_rules._clean_name(s["name"])),
+                                "prio": pe["importance"] * (2 if (s["sl20"] or s["watch"]) else 1 if liquid else 0.5)})
+        out_stocks[-1]["moves"] = len(markers)
         # ... and full detail, loaded only when a stock is opened.
         save(os.path.join(detail_dir, f"{sym}.json"), {
-            "symbol": sym, "ind": ind, "styles": styles,
+            "symbol": sym, "ind": ind, "styles": styles, "moves": markers,
             "series": [[b[0], b[1], b[4]] for b in bars[-260:]],
         })
         signals[sym] = {k: v["label"] for k, v in styles.items()}
@@ -529,6 +561,9 @@ def main():
         "newsGroups": news_rules.GROUPS_DOC,
         "newsSources": (load(os.path.join(DATA, "news.json"), {}) or {}).get("sources", {}),
     }
+    seen_p = set()
+    pending_all = [p for p in sorted(pending_all, key=lambda p: -p["prio"]) if not ((p["code"], p["date"]) in seen_p or seen_p.add((p["code"], p["date"])))]
+    save(os.path.join(DATA, "moves_pending.json"), pending_all[:200])
     save(os.path.join(DATA, "latest.json"), latest)
     save(os.path.join(DATA, "signals.json"), {"asOf": snap["market"]["asOf"], "signals": signals})
     print(f"Scored {len(out_stocks)} stocks, {len(latest['announcements'])} linked announcements")

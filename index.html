@@ -167,6 +167,13 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
 .pdf{display:inline-flex;gap:6px;align-items:center;font-weight:600;color:var(--accent);text-decoration:none;margin:4px 12px 0 0}
 .pdf:hover{text-decoration:underline}
 .mk{font-size:12px;margin-left:4px}
+.mv{cursor:pointer;outline:none}
+.mv:hover path,.mv:focus-visible path,.mv.on path{stroke-width:2.5;filter:drop-shadow(0 0 2px rgba(0,0,0,.25))}
+.mvcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:var(--surface-2)}
+.mvhd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mvr{display:grid;grid-template-columns:22px 1fr;gap:6px;margin:6px 0;font-size:13px}
+.mvr a{color:var(--accent);font-weight:600;text-decoration:none}
+.mvr a:hover{text-decoration:underline}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .chips .symchip,.chips .gchip{margin-right:0}
 .seg{flex-wrap:wrap}
@@ -712,16 +719,17 @@ function niceTicks(lo, hi, n = 4) {
 const NS = "http://www.w3.org/2000/svg";
 function s(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
 
-function priceChart(host, series, rangeN) {
+function priceChart(host, series, rangeN, moves) {
   host.replaceChildren();
   const data = series.slice(-rangeN);
+  moves = moves || [];
   const closes = series.map(r => r[1]);
   const lines = [
     {name: "Price", c: "var(--series-1)", v: closes.slice(-rangeN), w: 2},
     {name: "50-day avg", c: "var(--series-2)", v: sma(closes, 50).slice(-rangeN), w: 1.5},
     {name: "200-day avg", c: "var(--series-3)", v: sma(closes, 200).slice(-rangeN), w: 1.5},
   ];
-  const W = host.clientWidth || 700, H = 240, P = {l: 8, r: 92, t: 10, b: 24};
+  const W = host.clientWidth || 700, H = 262, P = {l: 8, r: 92, t: 10, b: 46};
   const all = lines.flatMap(l => l.v).filter(v => v != null);
   let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .08 || 1; lo -= pad; hi += pad;
   const x = i => P.l + i / Math.max(1, data.length - 1) * (W - P.l - P.r), y = v => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
@@ -730,7 +738,8 @@ function priceChart(host, series, rangeN) {
     svg.append(s("line", {x1: P.l, x2: W - P.r, y1: y(t), y2: y(t), stroke: "var(--grid)"}));
     const tx = s("text", {x: W - P.r + 6, y: y(t) + 4, fill: "var(--text-tertiary)", "font-size": 11}); tx.textContent = fmt(t, t < 100 ? 1 : 0); svg.append(tx);
   }
-  const step = Math.max(1, Math.round(data.length / 5));
+  const nLabels = Math.max(2, Math.min(5, Math.floor((W - P.l - P.r) / 75)));
+  const step = Math.max(1, Math.round(data.length / nLabels));
   for (let i = 0; i < data.length; i += step) {
     const tx = s("text", {x: x(i), y: H - 6, fill: "var(--text-tertiary)", "font-size": 11, "text-anchor": i === 0 ? "start" : "middle"});
     tx.textContent = new Date(data[i][0]).toLocaleDateString("en-GB", {day: "2-digit", month: "short"}); svg.append(tx);
@@ -746,6 +755,41 @@ function priceChart(host, series, rangeN) {
   ends.sort((a, b) => a.yy - b.yy); for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 13) ends[i].yy = ends[i - 1].yy + 13;
   // labels sit in the right gutter, below the axis ticks column
   for (const e of ends) { const t = s("text", {x: W - P.r + 44, y: e.yy + 4, fill: "var(--text-secondary)", "font-size": 10.5}); t.textContent = e.l.name.replace("-day avg", "d"); svg.append(s("line", {x1: W - P.r + 36, x2: W - P.r + 42, y1: e.yy, y2: e.yy, stroke: e.l.c, "stroke-width": 2})); svg.append(t); }
+  // Big-move markers on the date axis (tap for the likely reason)
+  const idx = Object.fromEntries(data.map((r, i) => [r[0], i]));
+  const card = h("div", {class: "mvcard hidden"});
+  const marks = [];
+  const showMove = (m, g) => {
+    marks.forEach(x => x.classList.remove("on")); g.classList.add("on");
+    const up = m.ret > 0, d1 = new Date(m.d), d2 = new Date(m.d2);
+    const when = m.d === m.d2 ? d1.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"})
+      : d1.toLocaleDateString("en-GB", {day: "numeric", month: "short"}) + " – " + d2.toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+    const ICON = {Results: "📄", XD: "💰", Announcement: "📢", News: "📰", Market: "📊"};
+    card.replaceChildren(
+      h("div", {class: "mvhd"}, h("span", {class: "num " + (up ? "up" : "down"), style: "font-weight:750;font-size:16px"}, `${up ? "▲" : "▼"} ${m.ret > 0 ? "+" : ""}${fmt(m.ret, 1)}%`),
+        h("span", {}, " " + when), h("button", {class: "iconbtn", style: "margin-left:auto;padding:2px 8px", "aria-label": "Close", onclick: () => { card.classList.add("hidden"); g.classList.remove("on"); }}, "✕")),
+      h("div", {class: "asof"}, `About ${fmt(m.z, 1)}× this share's normal daily swing · volume ${fmt(m.volx, 1)}× normal · market ${m.mkt > 0 ? "+" : ""}${fmt(m.mkt, 1)}% that day`),
+      h("div", {style: "font-weight:650;font-size:13px;margin:8px 0 4px"}, m.reasons.length && m.explained ? "Possible reason" + (m.reasons.length > 1 ? "s" : "") : "No clear public reason found"),
+      ...(m.reasons.length ? m.reasons.map(r => h("div", {class: "mvr"}, h("span", {}, ICON[r.kind] || "•"),
+        h("div", {}, r.link ? h("a", {href: r.link, target: "_blank", rel: "noopener"}, r.title) : h("span", {}, r.title),
+          h("div", {class: "asof"}, [r.kind === "XD" ? "Ex-dividend" : r.kind, r.src, new Date(r.date).toLocaleDateString("en-GB", {day: "numeric", month: "short"})].filter(Boolean).join(" · ")))))
+        : [h("div", {class: "asof"}, "No announcement, results release or news was found around this date. It may reflect a large investor's trade or news that was not public.")]),
+      h("div", {class: "asof", style: "margin-top:8px;font-style:italic"}, "Matched by timing: a likely reason, not proof."));
+    card.classList.remove("hidden");
+  };
+  const visible = moves.filter(m => idx[m.d] !== undefined);
+  for (const m of visible) {
+    const i = idx[m.d], xx = x(i), up = m.ret > 0, col = m.explained ? (up ? "var(--good)" : "var(--crit)") : "var(--text-tertiary)";
+    svg.append(s("line", {x1: xx, x2: xx, y1: P.t, y2: H - P.b, stroke: col, "stroke-width": 1, "stroke-dasharray": "2 3", opacity: .45}));
+    const g = s("g", {class: "mv", tabindex: 0, role: "button", "aria-label": `${up ? "Rise" : "Fall"} of ${fmt(Math.abs(m.ret), 1)}% on ${m.d}: show reason`});
+    const yy = H - P.b + 14;
+    const tri = up ? `M${xx} ${yy - 6} L${xx + 6} ${yy + 5} L${xx - 6} ${yy + 5} Z` : `M${xx} ${yy + 6} L${xx + 6} ${yy - 5} L${xx - 6} ${yy - 5} Z`;
+    g.append(s("circle", {cx: xx, cy: yy, r: 14, fill: "transparent"}),
+             s("path", {d: tri, fill: m.explained ? col : "var(--surface-1)", stroke: col, "stroke-width": 1.5, "stroke-linejoin": "round"}));
+    g.addEventListener("click", () => showMove(m, g));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showMove(m, g); } });
+    marks.push(g); svg.append(g);
+  }
   const hair = s("line", {y1: P.t, y2: H - P.b, stroke: "var(--text-tertiary)", "stroke-width": 1, opacity: 0});
   const dots = lines.map(l => { const c = s("circle", {r: 4, fill: l.c, stroke: "var(--surface-1)", "stroke-width": 2, opacity: 0}); return c; });
   svg.append(hair, ...dots);
@@ -753,6 +797,7 @@ function priceChart(host, series, rangeN) {
   svg.append(ov);
   const tt = h("div", {class: "tt"});
   host.append(svg, tt);
+  if (visible.length) host.append(h("div", {class: "asof", style: "margin-top:2px"}, `▲▼ on the date line mark ${visible.length} big price move${visible.length > 1 ? "s" : ""}. Tap one for the likely reason. Hollow = no clear public reason found.`), card);
   function show(i) {
     i = Math.max(0, Math.min(data.length - 1, i));
     hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("opacity", 1);
@@ -809,7 +854,7 @@ async function openDetail(sym) {
   const byId = annById(), news = (st0.ann ? st0.ann.ids : []).map(id => byId[id]).filter(Boolean);
   document.getElementById("dTitle").textContent = st.symbol + " · " + st.name;
   document.getElementById("dSub").replaceChildren(h("span", {class: "num"}, "LKR " + fmt(st.price) + " "), h("span", {class: "num " + sgn(st.change)}, `${arrow(st.change)} ${fmt(st.change)} (${pctTxt(st.pct)})`),
-    st.sl20 ? h("span", {class: "tag"}, "SL20") : null, st.watch ? h("span", {class: "tag"}, "WATCH") : null);
+    ...[st.sl20 ? h("span", {class: "tag"}, "SL20") : null, st.watch ? h("span", {class: "tag"}, "WATCH") : null].filter(Boolean));
   const b = document.getElementById("dBody");
   const ind = st.ind;
   const three = h("div", {class: "styles3"}, ...["short", "medium", "long"].map(k => {
@@ -861,7 +906,7 @@ async function openDetail(sym) {
   ].filter(Boolean));
   document.getElementById("drawer").classList.add("open"); document.getElementById("drawerBg").classList.add("open");
   document.getElementById("drawer").setAttribute("aria-hidden", "false");
-  requestAnimationFrame(() => { priceChart(pc, st.series, detailRange); volumeChart(vc, st.series, detailRange); });
+  requestAnimationFrame(() => { priceChart(pc, st.series, detailRange, st.moves); volumeChart(vc, st.series, detailRange); });
 }
 function closeDetail() { detailSym = null; document.getElementById("drawer").classList.remove("open"); document.getElementById("drawerBg").classList.remove("open"); document.getElementById("drawer").setAttribute("aria-hidden", "true"); }
 
