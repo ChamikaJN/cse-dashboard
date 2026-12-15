@@ -49,6 +49,7 @@ header.top h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.01em}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--muted-bg);color:var(--text-secondary)}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--text-tertiary)}
 .pill.open .dot{background:var(--good)} .pill.open{color:var(--good-text);background:var(--good-bg)}
+.pill.stale .dot{background:var(--warn-text)}
 .spacer{flex:1}
 .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .seg{display:inline-flex;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -236,6 +237,7 @@ details.ann td,details.ann th{padding:4px 8px;position:static;background:none;cu
     <span class="spacer"></span>
     <button class="iconbtn" id="themeBtn" title="Switch light / dark">◐ Theme</button>
   </header>
+  <div id="staleWarn" class="banner hidden" role="status"></div>
   <div id="banner" class="banner hidden"></div>
 
   <div class="controls">
@@ -481,16 +483,71 @@ async function load() {
 
 function render() {
   const m = D.market;
-  const st = document.getElementById("status");
-  const open = /trading/i.test(m.status || "");
-  st.className = "pill" + (open ? " open" : "");
-  st.lastChild.textContent = open ? "Market open" : (m.status || "Market closed");
   const t = new Date(m.asOf);
   document.getElementById("asof").textContent = "Data as of " + t.toLocaleString("en-GB", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo"}) + " (Colombo)";
+  renderStatus();
   if (D.sample) { const b = document.getElementById("banner"); b.textContent = D.sample; b.classList.remove("hidden"); }
   document.querySelectorAll("#styleSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.style === style));
   renderPulse(); renderOpps(); renderActivity(); renderAnnouncements(); renderNews(); renderTable();
 }
+
+// ---------- market status ----------
+// CSE trading days closed besides weekends (YYYY-MM-DD, Colombo). Only used when the data is stale:
+// a fresh update takes the status straight from cse.lk, which already knows about holidays.
+// Add next year's dates when the CSE publishes its trading calendar.
+const CSE_HOLIDAYS = new Set([
+  "2026-12-23", // Unduvap Full Moon Poya Day
+  "2026-12-25", // Christmas
+  "2027-01-15", // Tamil Thai Pongal Day (bank holiday)
+  "2027-01-22", // Duruthu Full Moon Poya Day (bank holiday)
+  "2027-02-04", // Independence Day (bank holiday)
+]);
+const SESSION_OPEN = 9 * 60 + 30, SESSION_CLOSE = 14 * 60 + 30; // 09:30-14:30 Colombo
+const STALE_MIN = 90;   // updates run hourly in the session; allow for GitHub's late starts
+// Colombo is UTC+5:30 all year (no daylight saving), so shift once and read UTC fields.
+const colombo = d => new Date(d.getTime() + 330 * 60000);
+const ymd = c => c.toISOString().slice(0, 10);
+const isTradingDay = c => c.getUTCDay() !== 0 && c.getUTCDay() !== 6 && !CSE_HOLIDAYS.has(ymd(c));
+function lastSessionClose(now) {          // most recent 14:30 close at or before now (as a real Date)
+  let c = colombo(now);
+  for (let i = 0; i < 15; i++) {
+    const closeAt = new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate()) + SESSION_CLOSE * 60000 - 330 * 60000);
+    if (isTradingDay(c) && closeAt <= now) return closeAt;
+    c = new Date(c.getTime() - 86400000);
+  }
+  return null;
+}
+function ageText(min) {
+  if (min < 120) return Math.round(min) + " min";
+  if (min < 48 * 60) return Math.round(min / 60) + " h";
+  return Math.round(min / 1440) + " days";
+}
+function marketState(now, asOf, apiStatus) {
+  const c = colombo(now), mins = c.getUTCHours() * 60 + c.getUTCMinutes();
+  const inSession = isTradingDay(c) && mins >= SESSION_OPEN && mins < SESSION_CLOSE;
+  const ageMin = (now - asOf) / 60000;
+  const apiOpen = /trading|open/i.test(apiStatus || "") && !/closed/i.test(apiStatus || "");
+  if (inSession) {
+    if (ageMin <= STALE_MIN) return {open: apiOpen, label: apiOpen ? "Market open" : (apiStatus || "Market closed"), stale: false};
+    // Data is old: trust the clock, not the old snapshot. (A surprise closure would show here as "open".)
+    return {open: true, label: "Market open", stale: true, ageMin,
+      msg: `⚠ Data is ${ageText(ageMin)} old. The market is in session but today's updates haven't arrived yet, so prices and signals below are from the last update.`};
+  }
+  const close = lastSessionClose(now);
+  const missedClose = close && asOf < close;       // last session finished but its closing data never came
+  return {open: false, label: "Market closed", stale: missedClose, ageMin,
+    msg: missedClose ? `⚠ Data is ${ageText(ageMin)} old and is missing the latest session's closing prices. The next update will fill it in.` : ""};
+}
+function renderStatus() {
+  const s = marketState(new Date(), new Date(D.market.asOf), D.market.status);
+  const st = document.getElementById("status");
+  st.className = "pill" + (s.open ? " open" : "") + (s.stale ? " stale" : "");
+  st.lastChild.textContent = s.label;
+  st.title = s.stale ? "Based on CSE trading hours; the data itself is out of date" : "Status reported by cse.lk at the last update";
+  const w = document.getElementById("staleWarn");
+  w.textContent = s.msg || ""; w.classList.toggle("hidden", !s.stale);
+}
+setInterval(() => { if (typeof D !== "undefined" && D && D.market) renderStatus(); }, 60000); // keep it right while the tab stays open
 
 // ---------- pulse ----------
 function tile(k, v, d, dcls, extra) { return h("div", {class: "card tile"}, h("div", {class: "k"}, k), h("div", {class: "v num"}, v), d != null ? h("div", {class: "d num " + (dcls || "")}, d) : null, extra || null); }
