@@ -503,7 +503,7 @@ const CSE_HOLIDAYS = new Set([
   "2027-02-04", // Independence Day (bank holiday)
 ]);
 const SESSION_OPEN = 9 * 60 + 30, SESSION_CLOSE = 14 * 60 + 30; // 09:30-14:30 Colombo
-const STALE_MIN = 90;   // updates run hourly in the session; allow for GitHub's late starts
+const STALE_MIN = 90;   // updates are asked for every 20 min; GitHub drops some, so allow a margin
 // Colombo is UTC+5:30 all year (no daylight saving), so shift once and read UTC fields.
 const colombo = d => new Date(d.getTime() + 330 * 60000);
 const ymd = c => c.toISOString().slice(0, 10);

@@ -184,8 +184,8 @@ def main():
     dec = sum(1 for t in traded if (t.get("change") or 0) < 0)
     turnover = sum(t.get("turnover") or 0 for t in traded)
 
-    a, s = api.aspi(), api.snp()
-    dms = api.daily_market_summary()
+    a, s = api.aspi() or {}, api.snp() or {}   # a blank reply from cse.lk must not stop the whole update
+    dms = api.daily_market_summary() or {}
     anns = ann_mod.update()
 
     fp, fs = dms.get("equityForeignPurchase") or 0, dms.get("equityForeignSales") or 0

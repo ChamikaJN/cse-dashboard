@@ -3,8 +3,11 @@ name: Update CSE dashboard
 on:
   schedule:
     # GitHub cron runs in UTC. Colombo = UTC+5:30. CSE trades 09:30-14:30 Mon-Fri.
-    - cron: "15 4-8 * * 1-5"   # hourly during the session: 09:45, 10:45 ... 13:45 Colombo
-    - cron: "50 9 * * 1-5"     # after the close: 15:20 Colombo (final prices + alerts)
+    # GitHub often starts scheduled runs late or drops them, so we ask often and let
+    # whichever runs arrive do the work. Odd minutes avoid GitHub's busiest :00 slots.
+    - cron: "13,33,53 4-8 * * 1-5"   # every 20 min in the session: 09:43 ... 14:23 Colombo
+    - cron: "13 9 * * 1-5"           # 14:43 Colombo: first after-close run
+    - cron: "47 9,10,12 * * 1-5"     # 15:17, 16:17, 18:17 Colombo: after-close backups
   workflow_dispatch: {}        # "Run workflow" button for a manual refresh
   push:                        # republish when the page, scripts or watchlist change
     branches: [main]
@@ -32,17 +35,26 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Decide run type
+        # Based on the Colombo clock, not on which cron fired, because GitHub may drop any of them.
+        # The first run after 14:35 on a weekday does the full history refresh; later ones just top up.
+        run: |
+          hm=$(TZ=Asia/Colombo date +%H%M); dow=$(TZ=Asia/Colombo date +%u); today=$(TZ=Asia/Colombo date +%F)
+          after=0; [ "$dow" -le 5 ] && [ "$hm" -ge 1435 ] && after=1
+          full=0; [ "$after" = 1 ] && [ "$(cat data/full_refresh_date.txt 2>/dev/null)" != "$today" ] && full=1
+          echo "AFTER_CLOSE=$after" >> "$GITHUB_ENV"; echo "FULL_REFRESH=$full" >> "$GITHUB_ENV"
+          echo "Colombo $today $hm: after_close=$after full_refresh=$full"
+
       - name: Collect data from cse.lk
-        env:
-          # After the close, re-download each stock's 1-year daily history (keeps it exact).
-          FULL_REFRESH: ${{ github.event.schedule == '50 9 * * 1-5' && '1' || '0' }}
-        run: python scripts/collect.py
+        run: |
+          python scripts/collect.py
+          if [ "$FULL_REFRESH" = 1 ]; then TZ=Asia/Colombo date +%F > data/full_refresh_date.txt; fi
 
       - name: Score stocks
         run: python scripts/analyze.py
 
       - name: Send alerts (after-close run only)
-        if: github.event.schedule == '50 9 * * 1-5' || github.event_name == 'workflow_dispatch'
+        if: env.AFTER_CLOSE == '1' || github.event_name == 'workflow_dispatch'   # alerts de-duplicate, so repeats are safe
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -57,7 +69,7 @@ jobs:
         run: |
           git config user.name "cse-dashboard-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/history data/market_history.json data/signals_sent.json data/announcements.json data/news.json data/profiles.json data/company_events data/move_news.json data/moves_pending.json
+          git add data/history data/market_history.json data/signals_sent.json data/announcements.json data/news.json data/profiles.json data/company_events data/move_news.json data/moves_pending.json data/full_refresh_date.txt
           git diff --cached --quiet || git commit -m "data: $(TZ=Asia/Colombo date '+%Y-%m-%d %H:%M')"
           git pull --rebase --quiet || true
           git push
